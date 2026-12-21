@@ -12,16 +12,25 @@ const app = express();
 // Trust proxy for secure headers behind Vercel / reverse proxy
 app.set("trust proxy", 1);
 
-// URL normalization: restore path if incoming request was rewritten to entrypoint by edge proxy
+// URL normalization: restore path if incoming request was rewritten to the
+// Vercel Function entrypoint by the edge proxy.
+const ENTRYPOINT_PATHS = new Set(["/api/server", "/api/server.js", "/server.js", "/index.js", "/app.js"]);
+const ORIGINAL_PATH_HEADERS = ["x-matched-path", "x-invoke-path", "x-now-route-matches"];
+
 app.use((req, res, next) => {
-  const urlPath = req.url.split("?")[0];
-  if (urlPath === "/server.js" || urlPath === "/index.js" || urlPath === "/app.js") {
-    const originalPath = req.headers["x-matched-path"] || req.headers["x-invoke-path"] || req.headers["x-now-route-matches"];
-    if (originalPath) {
-      const queryIdx = req.url.indexOf("?");
-      const query = queryIdx !== -1 ? req.url.slice(queryIdx) : "";
-      req.url = originalPath + query;
+  const [urlPath, urlQuery = ""] = req.url.split("?");
+  if (ENTRYPOINT_PATHS.has(urlPath)) {
+    for (const headerName of ORIGINAL_PATH_HEADERS) {
+      const rawHeader = req.headers[headerName];
+      const originalPath = Array.isArray(rawHeader) ? rawHeader[0] : rawHeader;
+      if (typeof originalPath !== "string" || !originalPath.startsWith("/")) continue;
+
+      const [originalPathname, originalQuery] = originalPath.split("?");
+      if (ENTRYPOINT_PATHS.has(originalPathname)) continue;
+
+      req.url = originalQuery !== undefined ? originalPath : `${originalPathname}${urlQuery ? `?${urlQuery}` : ""}`;
       req.originalUrl = req.url;
+      break;
     }
   }
   next();
@@ -67,8 +76,14 @@ app.use(
 app.use(express.urlencoded({ extended: true, limit: "50mb" }));
 app.use(cookieParser());
 
-// Health check handler - checks authentic database connectivity
-const handleHealthCheck = (req, res) => {
+// Health check handler - ensures MongoDB is connected on cold starts before reporting status
+const handleHealthCheck = async (req, res) => {
+  try {
+    await connectDB();
+  } catch {
+    // connectDB records the sanitized diagnostic used below.
+  }
+
   const dbStatus = getDatabaseStatus();
   const isHealthy = dbStatus.isConnected;
 

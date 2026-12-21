@@ -16,7 +16,7 @@ import {
 import { BrandLogo } from "@/components/brand/BrandLogo";
 
 import { signup as signupApi } from "../services/auth.service.js";
-import { socket } from "../services/socket";
+import { joinUserRoom } from "../services/socket";
 import { toast } from "@/components/ui/sonner";
 import { useAuth } from "../context/AuthContext";
 
@@ -135,11 +135,8 @@ export default function Signup() {
 
       localStorage.setItem("token", token);
 
-      socket.auth = { token };
-      socket.connect();
-
       if (user?._id) {
-        socket.emit("join_user", user._id);
+        joinUserRoom(user._id);
       }
 
       toast.success("Account created successfully!");

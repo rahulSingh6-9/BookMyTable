@@ -52,12 +52,28 @@ export const connectDB = async () => {
     return mongoose.connection;
   }
 
-  // 2. ReadyState 2: Currently connecting - await in-flight promise to avoid connection churn
-  if (mongoose.connection.readyState === 2 && cachedPromise) {
+  // 2. A connection attempt is already in flight - reuse it to avoid duplicate connections
+  if (cachedPromise) {
     return cachedPromise;
   }
 
-  // 3. Validate URI
+  // 3. ReadyState 2: a Mongoose connection is being established outside this manager
+  if (mongoose.connection.readyState === 2) {
+    try {
+      const inFlightConnection = mongoose.connection.asPromise?.();
+      if (inFlightConnection) {
+        await inFlightConnection;
+        return mongoose.connection;
+      }
+    } catch (error) {
+      lastConnectionError = error;
+      const classification = classifyMongoError(error);
+      console.error(`❌ [MongoDB] Connection failed: ${classification}`);
+      throw error;
+    }
+  }
+
+  // 4. Validate URI
   if (!env.MONGO_URI) {
     const err = new Error("Neither MONGO_URI nor MONGODB_URI is configured in environment variables.");
     lastConnectionError = err;
@@ -77,17 +93,18 @@ export const connectDB = async () => {
     ...(isSrv ? {} : { family: 4 }),
   };
 
+  let connectionPromise = null;
   try {
-    cachedPromise = mongoose.connect(env.MONGO_URI, options).then((m) => {
+    connectionPromise = mongoose.connect(env.MONGO_URI, options).then((m) => {
       lastConnectionError = null;
       console.log(`✅ [MongoDB] Connected: host=${m.connection.host}, readyState=${m.connection.readyState}`);
       return m.connection;
     });
 
-    await cachedPromise;
-    return mongoose.connection;
+    cachedPromise = connectionPromise;
+    return await connectionPromise;
   } catch (error) {
-    cachedPromise = null; // Clear so subsequent requests can retry
+    if (cachedPromise === connectionPromise) cachedPromise = null; // Clear so subsequent requests can retry
     lastConnectionError = error;
     const classification = classifyMongoError(error);
     console.error(`❌ [MongoDB] Connection failed: ${classification}`);

@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { getMe } from "../services/user.service.js";
 import { login as loginApi, signup as signupApi, loginWithGoogle as loginWithGoogleApi } from "../services/auth.service.js";
 import { isAuthenticated as checkAuthenticated } from "../auth/helpers.js";
-import { socket } from "../services/socket.js";
+import { socket, connectSocket, joinUserRoom, leaveUserRoom } from "../services/socket.js";
 import { forgotPassword, resetPassword } from "../services/auth.service";
 import { useFavoritesStore } from "../store/useFavoritesStore.js";
 
@@ -37,10 +37,8 @@ export const AuthProvider = ({ children }) => {
       localStorage.setItem("user", JSON.stringify(userData));
       setUser(userData);
 
-      // Connect socket
-      socket.auth = { token };
-      socket.connect();
-      socket.emit("join_user", userData._id);
+      // Connect socket and join the authenticated user room
+      joinUserRoom(userData._id);
       socket.emit("user_logged_in", { userId: userData._id });
 
       return { success: true, user: userData };
@@ -66,10 +64,8 @@ export const AuthProvider = ({ children }) => {
       localStorage.setItem("user", JSON.stringify(userData));
       setUser(userData);
 
-      // Connect socket
-      socket.auth = { token };
-      socket.connect();
-      socket.emit("join_user", userData._id);
+      // Connect socket and join the authenticated user room
+      joinUserRoom(userData._id);
       socket.emit("user_logged_in", { userId: userData._id });
 
       return { success: true, user: userData };
@@ -85,6 +81,7 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
     localStorage.removeItem("token");
     localStorage.removeItem("user");
+    leaveUserRoom();
     socket.disconnect();
     useFavoritesStore.getState().reset?.();
   };
@@ -93,13 +90,16 @@ export const AuthProvider = ({ children }) => {
   const loadUser = async () => {
     const token = localStorage.getItem("token");
     const cachedUser = localStorage.getItem("user");
+    let resolvedUserId = null;
 
     if (!token) return;
 
     // Load from cache immediately for fast UI
     if (cachedUser) {
       try {
-        setUser(JSON.parse(cachedUser));
+        const parsedUser = JSON.parse(cachedUser);
+        resolvedUserId = parsedUser?._id || null;
+        setUser(parsedUser);
       } catch {
         localStorage.removeItem("user");
       }
@@ -109,19 +109,19 @@ export const AuthProvider = ({ children }) => {
     try {
       const res = await getMe();
       const userData = res.data.data;
+      resolvedUserId = userData?._id || resolvedUserId;
       setUser(userData);
       localStorage.setItem("user", JSON.stringify(userData));
     } catch {
       // Keep cached user — may be a transient network issue
     }
 
-    // Connect socket
+    // Connect socket and restore the authenticated user room on reconnect
     try {
-      socket.auth = { token };
-      socket.connect();
-      if (cachedUser) {
-        const userData = JSON.parse(cachedUser);
-        socket.emit("join_user", userData._id);
+      if (resolvedUserId) {
+        joinUserRoom(resolvedUserId);
+      } else {
+        connectSocket();
       }
     } catch {
       // Non-fatal — socket will reconnect on next interaction
@@ -141,6 +141,7 @@ export const AuthProvider = ({ children }) => {
     initAuth();
 
     return () => {
+      leaveUserRoom();
       socket.disconnect();
     };
   }, []);

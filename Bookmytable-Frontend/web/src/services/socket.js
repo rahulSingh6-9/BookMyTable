@@ -20,6 +20,8 @@ const getSocketUrl = () => {
 const socketUrl = getSocketUrl();
 console.log("🔌 [Socket Client] Initializing connection to:", socketUrl);
 
+const readAuthToken = () => (typeof window !== "undefined" ? localStorage.getItem("token") : null);
+
 export const socket = io(socketUrl, {
   autoConnect: false,
   reconnection: true,
@@ -28,14 +30,26 @@ export const socket = io(socketUrl, {
   reconnectionDelayMax: 5000,
   transports: ["websocket", "polling"],
   timeout: 15000,
+  // Read the latest JWT for every handshake/reconnect without logging it.
+  auth: (cb) => {
+    const token = readAuthToken();
+    cb(token ? { token } : {});
+  },
 });
 
-// Set of rooms the client is currently listening to
+// Set of restaurant rooms the client is currently listening to
 const activeRooms = new Set();
+// Signed-in user room to restore after automatic reconnects
+let activeUserId = null;
 
-// Resubscribe to all active rooms on initial connect and on every reconnect
+// Resubscribe to the authenticated user room and all active restaurant rooms
+// on initial connect and on every reconnect after a server/function timeout.
 socket.on("connect", () => {
   console.log(`🔌 [Socket Client] Connected successfully (ID: ${socket.id}, Transport: ${socket.io?.engine?.transport?.name})`);
+  if (activeUserId) {
+    socket.emit("join_user", activeUserId);
+    console.log(`🔌 [Socket Client] Auto-resubscribed to user room: user_${activeUserId}`);
+  }
   activeRooms.forEach((roomId) => {
     socket.emit("join_restaurant", roomId);
     console.log(`🔌 [Socket Client] Auto-resubscribed to room: restaurant_${roomId}`);
@@ -52,18 +66,30 @@ socket.on("connect_error", (err) => {
 
 export const connectSocket = () => {
   if (!socket.connected) {
-    const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
-    if (token) {
-      socket.auth = { token };
-    }
     socket.connect();
   }
   return socket;
 };
 
+export const joinUserRoom = (userId) => {
+  if (!userId) return;
+  const cleanId = String(userId).trim();
+  if (!cleanId) return;
+  activeUserId = cleanId;
+  connectSocket();
+  if (socket.connected) {
+    socket.emit("join_user", cleanId);
+  }
+};
+
+export const leaveUserRoom = () => {
+  activeUserId = null;
+};
+
 export const joinRestaurantRoom = (restaurantId) => {
   if (!restaurantId) return;
   const cleanId = String(restaurantId).trim();
+  if (!cleanId) return;
   activeRooms.add(cleanId);
   connectSocket();
   if (socket.connected) {

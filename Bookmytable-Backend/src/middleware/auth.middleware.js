@@ -55,6 +55,20 @@ export const optionalVerifyToken = (req, res, next) => {
 
 export const optionalProtect = optionalVerifyToken;
 
+export const ADMIN_ROLES = [
+  "admin",
+  "super_admin",
+  "SUPER_ADMIN",
+  "PLATFORM_ADMIN",
+  "SUPPORT_ADMIN",
+  "FINANCE_ADMIN",
+  "OPERATIONS_ADMIN",
+  "CONTENT_MODERATOR",
+  "ANALYTICS_ADMIN",
+  "RESTAURANT_APPROVAL_MANAGER",
+  "STAFF_MANAGEMENT_ADMIN",
+];
+
 export const verifyAdmin = (req, res, next) => {
   try {
     const user = req.user;
@@ -70,21 +84,7 @@ export const verifyAdmin = (req, res, next) => {
       }
     }
 
-    const adminRoles = [
-      "admin",
-      "super_admin",
-      "SUPER_ADMIN",
-      "PLATFORM_ADMIN",
-      "SUPPORT_ADMIN",
-      "FINANCE_ADMIN",
-      "OPERATIONS_ADMIN",
-      "CONTENT_MODERATOR",
-      "ANALYTICS_ADMIN",
-      "RESTAURANT_APPROVAL_MANAGER",
-      "STAFF_MANAGEMENT_ADMIN",
-    ];
-
-    const hasAdminRole = roles.some((role) => adminRoles.includes(role));
+    const hasAdminRole = roles.some((role) => ADMIN_ROLES.includes(role));
 
     if (!hasAdminRole) {
       return res.status(403).json({

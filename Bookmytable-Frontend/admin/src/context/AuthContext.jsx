@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { getMe } from "../services/user.service.js";
 import { login as loginApi } from "../services/auth.service.js";
-import { socket } from "../services/socket.js";
+import { socket, connectSocket, joinAdminRoom, leaveAdminRoom } from "../services/socket.js";
 import { jwtDecode } from "jwt-decode";
 
 const AdminAuthContext = createContext();
@@ -84,10 +84,8 @@ export const AdminAuthProvider = ({ children }) => {
 
       const enrichedAdmin = decodeAndSetAdmin(token, userData);
 
-      // 🔌 Socket connection
-      socket.auth = { token };
-      socket.connect();
-      socket.emit("join_admin", enrichedAdmin._id);
+      // 🔌 Socket connection (auto-rejoins admin rooms after reconnect)
+      joinAdminRoom(enrichedAdmin._id);
 
       return { success: true, admin: enrichedAdmin };
     } catch (error) {
@@ -102,6 +100,7 @@ export const AdminAuthProvider = ({ children }) => {
     setAdmin(null);
     localStorage.removeItem("admin_token");
     localStorage.removeItem("admin");
+    leaveAdminRoom();
     socket.disconnect();
   };
 
@@ -109,12 +108,15 @@ export const AdminAuthProvider = ({ children }) => {
   const loadAdmin = async () => {
     const token = localStorage.getItem("admin_token");
     const cachedAdmin = localStorage.getItem("admin");
+    let resolvedAdminId = null;
 
     if (!token) return;
 
     if (cachedAdmin) {
       try {
-        setAdmin(JSON.parse(cachedAdmin));
+        const parsedAdmin = JSON.parse(cachedAdmin);
+        resolvedAdminId = parsedAdmin?._id || null;
+        setAdmin(parsedAdmin);
       } catch {
         localStorage.removeItem("admin");
       }
@@ -132,17 +134,18 @@ export const AdminAuthProvider = ({ children }) => {
         return;
       }
 
-      decodeAndSetAdmin(token, userData);
+      const enrichedAdmin = decodeAndSetAdmin(token, userData);
+      resolvedAdminId = enrichedAdmin?._id || userData?._id || resolvedAdminId;
     } catch {
-      // ignore errors
+      // ignore errors — keep cached admin session if present
     }
 
-    // 🔌 Socket
+    // 🔌 Socket (join_admin is re-emitted automatically on connect/reconnect)
     try {
-      socket.auth = { token };
-      socket.connect();
-      if (admin) {
-        socket.emit("join_admin", admin._id);
+      if (resolvedAdminId) {
+        joinAdminRoom(resolvedAdminId);
+      } else {
+        connectSocket();
       }
     } catch {}
   };
@@ -159,7 +162,10 @@ export const AdminAuthProvider = ({ children }) => {
 
     init();
 
-    return () => socket.disconnect();
+    return () => {
+      leaveAdminRoom();
+      socket.disconnect();
+    };
   }, []);
 
   const isLoggedIn = !!admin;

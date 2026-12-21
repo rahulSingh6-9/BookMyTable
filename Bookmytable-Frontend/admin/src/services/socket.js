@@ -28,10 +28,22 @@ export const socket = io(socketUrl, {
   reconnectionDelayMax: 5000,
   transports: ["websocket"], // Use WebSocket directly to prevent 404 polling errors on Vercel
   timeout: 15000,
+  // Read the latest admin JWT for every handshake/reconnect without logging it.
+  auth: (cb) => {
+    const token = typeof window !== "undefined" ? localStorage.getItem("admin_token") : null;
+    cb(token ? { token } : {});
+  },
 });
+
+// Admin room to restore after automatic reconnects
+let activeAdminId = null;
 
 socket.on("connect", () => {
   console.log(`🔌 [Admin Socket] Connected successfully (ID: ${socket.id}, Transport: ${socket.io?.engine?.transport?.name})`);
+  if (activeAdminId) {
+    socket.emit("join_admin", activeAdminId);
+    console.log(`🔌 [Admin Socket] Auto-resubscribed to admin room: admin_${activeAdminId}`);
+  }
 });
 
 socket.on("disconnect", (reason) => {
@@ -41,3 +53,25 @@ socket.on("disconnect", (reason) => {
 socket.on("connect_error", (err) => {
   console.warn("⚠️ [Admin Socket] Connection error:", err.message);
 });
+
+export const connectSocket = () => {
+  if (!socket.connected) {
+    socket.connect();
+  }
+  return socket;
+};
+
+export const joinAdminRoom = (adminId) => {
+  if (!adminId) return;
+  const cleanId = String(adminId).trim();
+  if (!cleanId) return;
+  activeAdminId = cleanId;
+  connectSocket();
+  if (socket.connected) {
+    socket.emit("join_admin", cleanId);
+  }
+};
+
+export const leaveAdminRoom = () => {
+  activeAdminId = null;
+};

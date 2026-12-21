@@ -1,15 +1,54 @@
 import { Server } from "socket.io";
 import crypto from "crypto";
 import Redis from "ioredis";
+import jwt from "jsonwebtoken";
 import { env } from "./env.js";
+import { connectDB } from "./db.js";
+import { ADMIN_ROLES } from "../middleware/auth.middleware.js";
 
 let io = null;
 const INSTANCE_ID = crypto.randomUUID();
-const PUBSUB_CHANNEL = "bmt:socket_events";
+const PUBSUB_CHANNEL = process.env.SOCKET_PUBSUB_CHANNEL || "bmt:socket_events";
+const MAX_PENDING_CROSS_INSTANCE_MESSAGES = 100;
+const MAX_ROOM_ID_LENGTH = 128;
+const MAX_RESTAURANT_ROOMS_PER_SOCKET = 100;
 
 let pubClient = null;
 let subClient = null;
 let isPubSubActive = false;
+const pendingCrossInstanceMessages = [];
+
+const createRedisOptions = () => ({
+  lazyConnect: true,
+  maxRetriesPerRequest: 1,
+  connectTimeout: 5000,
+  enableReadyCheck: true,
+  retryStrategy(times) {
+    if (times > 3) return null;
+    return Math.min(times * 1000, 3000);
+  },
+});
+
+const publishCrossInstanceMessage = (message) => {
+  if (!pubClient || pubClient.status !== "ready") return false;
+
+  try {
+    pubClient.publish(PUBSUB_CHANNEL, message).catch((err) => {
+      console.warn("⚠️ [Socket PubSub Publish Error]:", err.message);
+    });
+    return true;
+  } catch (err) {
+    console.warn("⚠️ [Socket PubSub Publish Error]:", err.message);
+    return false;
+  }
+};
+
+const flushPendingCrossInstanceMessages = () => {
+  while (pendingCrossInstanceMessages.length > 0 && pubClient?.status === "ready") {
+    const message = pendingCrossInstanceMessages.shift();
+    publishCrossInstanceMessage(message);
+  }
+};
 
 /**
  * Initialize Redis Pub/Sub for cross-instance event broadcasting across Vercel Functions
@@ -20,35 +59,30 @@ const initRedisPubSub = () => {
     return;
   }
 
-  try {
-    pubClient = new Redis(env.REDIS_URL, {
-      lazyConnect: true,
-      maxRetriesPerRequest: 1,
-      connectTimeout: 5000,
-      enableReadyCheck: true,
-      retryStrategy(times) {
-        if (times > 3) return null;
-        return Math.min(times * 1000, 3000);
-      },
-    });
+  if (pubClient || subClient) return;
 
-    subClient = new Redis(env.REDIS_URL, {
-      lazyConnect: true,
-      maxRetriesPerRequest: 1,
-      connectTimeout: 5000,
-      enableReadyCheck: true,
-      retryStrategy(times) {
-        if (times > 3) return null;
-        return Math.min(times * 1000, 3000);
-      },
-    });
+  try {
+    pubClient = new Redis(env.REDIS_URL, createRedisOptions());
+    subClient = new Redis(env.REDIS_URL, createRedisOptions());
 
     pubClient.on("error", (err) => {
       console.warn("⚠️ [Redis PubClient]:", err.message);
     });
 
+    pubClient.on("ready", () => {
+      flushPendingCrossInstanceMessages();
+    });
+
+    pubClient.on("end", () => {
+      pendingCrossInstanceMessages.length = 0;
+    });
+
     subClient.on("error", (err) => {
       console.warn("⚠️ [Redis SubClient]:", err.message);
+    });
+
+    subClient.on("end", () => {
+      isPubSubActive = false;
     });
 
     subClient.on("message", (channel, message) => {
@@ -56,32 +90,32 @@ const initRedisPubSub = () => {
       try {
         const { room, event, payload, senderInstanceId } = JSON.parse(message);
         // Only deliver if originating from another Vercel Function instance
-        if (senderInstanceId !== INSTANCE_ID && io) {
+        if (senderInstanceId !== INSTANCE_ID && event && io) {
           if (room) {
             io.to(room).emit(event, payload);
           } else {
             io.emit(event, payload);
           }
-          console.log(`📡 [Cross-Instance Inbound] Event '${event}' delivered to room '${room}' from instance ${senderInstanceId.slice(0, 8)}`);
+          console.log(`📡 [Cross-Instance Inbound] Event '${event}' delivered to room '${room || "*"}' from instance ${String(senderInstanceId).slice(0, 8)}`);
         }
       } catch (err) {
         console.warn("⚠️ [Socket PubSub Parse Error]:", err.message);
       }
     });
 
-    Promise.all([pubClient.connect(), subClient.connect()])
+    Promise.resolve(pubClient.connect()).catch((err) => {
+      console.warn("⚠️ [Socket.IO PubSub] Could not connect publisher to Redis. Falling back to local in-memory rooms:", err.message);
+    });
+
+    Promise.resolve(subClient.connect())
+      .then(() => subClient.subscribe(PUBSUB_CHANNEL))
       .then(() => {
-        subClient.subscribe(PUBSUB_CHANNEL, (err) => {
-          if (err) {
-            console.warn("⚠️ [Socket PubSub Subscribe Error]:", err.message);
-          } else {
-            isPubSubActive = true;
-            console.log(`✅ [Socket.IO PubSub] Cross-instance event synchronization ACTIVE on channel '${PUBSUB_CHANNEL}' (Instance: ${INSTANCE_ID.slice(0, 8)})`);
-          }
-        });
+        isPubSubActive = true;
+        console.log(`✅ [Socket.IO PubSub] Cross-instance event synchronization ACTIVE on channel '${PUBSUB_CHANNEL}' (Instance: ${INSTANCE_ID.slice(0, 8)})`);
       })
       .catch((err) => {
-        console.warn("⚠️ [Socket.IO PubSub] Could not connect to Redis. Falling back to local in-memory rooms:", err.message);
+        isPubSubActive = false;
+        console.warn("⚠️ [Socket.IO PubSub] Could not connect subscriber to Redis. Falling back to local in-memory rooms:", err.message);
       });
   } catch (err) {
     console.warn("⚠️ [Socket.IO PubSub] Init error:", err.message);
@@ -89,10 +123,13 @@ const initRedisPubSub = () => {
 };
 
 /**
- * Publish event across all Vercel instances via Redis Pub/Sub
+ * Publish event across all Vercel instances via Redis Pub/Sub.
+ * Events emitted while the publisher is still connecting are queued briefly and
+ * flushed as soon as the Redis client becomes ready.
  */
 export const broadcastCrossInstance = (room, event, payload) => {
-  if (!isPubSubActive || !pubClient || pubClient.status !== "ready") return;
+  if (!env.REDIS_URL) return;
+
   try {
     const msg = JSON.stringify({
       room,
@@ -101,16 +138,97 @@ export const broadcastCrossInstance = (room, event, payload) => {
       senderInstanceId: INSTANCE_ID,
       timestamp: Date.now(),
     });
-    pubClient.publish(PUBSUB_CHANNEL, msg).catch((err) => {
-      console.warn("⚠️ [Socket PubSub Publish Error]:", err.message);
-    });
+
+    if (publishCrossInstanceMessage(msg)) return;
+
+    if (pubClient && !["end", "close"].includes(pubClient.status)) {
+      if (pendingCrossInstanceMessages.length >= MAX_PENDING_CROSS_INSTANCE_MESSAGES) {
+        pendingCrossInstanceMessages.shift();
+      }
+      pendingCrossInstanceMessages.push(msg);
+    }
   } catch (err) {
     console.warn("⚠️ [Socket PubSub Broadcast Error]:", err.message);
   }
 };
 
+export const isCrossInstanceReady = () => Boolean(isPubSubActive && pubClient && pubClient.status === "ready");
+
+const normalizeRoomIdentifier = (value) => {
+  let candidate = value;
+  if (typeof candidate === "number" && Number.isFinite(candidate)) {
+    candidate = String(candidate);
+  }
+  if (typeof candidate !== "string") return null;
+
+  const trimmed = candidate.trim();
+  if (!trimmed || trimmed.length > MAX_ROOM_ID_LENGTH) return null;
+  if (/[\s\x00-\x1f\x7f]/.test(trimmed)) return null;
+  return trimmed;
+};
+
+const extractHandshakeToken = (socket) => {
+  const authToken = socket.handshake?.auth?.token;
+  if (authToken !== undefined && authToken !== null) {
+    if (typeof authToken !== "string") return { present: true, token: null };
+    const trimmed = authToken.trim();
+    if (trimmed) return { present: true, token: trimmed };
+  }
+
+  const authHeader = socket.handshake?.headers?.authorization;
+  if (typeof authHeader === "string" && authHeader.startsWith("Bearer ")) {
+    const trimmed = authHeader.slice(7).trim();
+    if (trimmed) return { present: true, token: trimmed };
+  }
+
+  return { present: false, token: null };
+};
+
+const authenticateSocket = (socket, next) => {
+  const { present, token } = extractHandshakeToken(socket);
+
+  // Anonymous connections are allowed so public restaurant rooms keep working.
+  if (!present) {
+    socket.data.user = null;
+    return next();
+  }
+
+  if (!token) {
+    const error = new Error("Invalid or expired token");
+    error.data = { code: "SOCKET_AUTH_INVALID" };
+    return next(error);
+  }
+
+  try {
+    const decoded = jwt.verify(token, env.JWT_SECRET);
+    const rawUserId = decoded?._id ?? decoded?.id;
+    if (typeof rawUserId !== "string" && typeof rawUserId !== "number") {
+      throw new Error("Token subject is missing");
+    }
+
+    const userId = String(rawUserId).trim();
+    if (!userId) throw new Error("Token subject is missing");
+
+    socket.data.user = {
+      id: userId,
+      roles: Array.isArray(decoded.roles) ? decoded.roles.filter((role) => typeof role === "string") : [],
+      permissions: Array.isArray(decoded.permissions)
+        ? decoded.permissions.filter((permission) => typeof permission === "string")
+        : [],
+      scope: typeof decoded.scope === "string" ? decoded.scope : "web",
+    };
+    return next();
+  } catch (err) {
+    const error = new Error("Invalid or expired token");
+    error.data = { code: "SOCKET_AUTH_INVALID" };
+    return next(error);
+  }
+};
+
+const hasAdminRole = (user) => user?.roles?.some((role) => ADMIN_ROLES.includes(role));
+
 /**
- * Initialize Socket.IO Server with CORS, WebSocket transport, and room resolver
+ * Initialize Socket.IO Server with CORS, WebSocket transport, JWT auth, and room security
  */
 export const initSocket = (server) => {
   if (io) return io;
@@ -144,66 +262,156 @@ export const initSocket = (server) => {
     pingInterval: 25000,
   });
 
+  // Verify optional JWT in the handshake without breaking public guest rooms.
+  io.use(authenticateSocket);
+
   // Start cross-instance Redis synchronization
   initRedisPubSub();
 
   io.on("connection", (socket) => {
-    console.log(`🔌 [Socket.IO] Client connected: ${socket.id} (Transport: ${socket.conn.transport.name})`);
+    console.log(`🔌 [Socket.IO] Client connected: ${socket.id} (Transport: ${socket.conn.transport.name}, Auth: ${socket.data.user ? "user" : "anonymous"})`);
+
+    // Track every room joined on behalf of a requested restaurant ID so
+    // leave_restaurant can clean up canonical alias rooms without dropping
+    // rooms still referenced by another active restaurant subscription.
+    const joinedRestaurants = new Map(); // requestKey -> Set<roomName>
+    const restaurantRoomOwners = new Map(); // roomName -> Set<requestKey>
+    const pendingAliasLookups = new Set();
+
+    const joinTrackedRestaurantRoom = (requestKey, roomName) => {
+      let rooms = joinedRestaurants.get(requestKey);
+      if (!rooms) {
+        rooms = new Set();
+        joinedRestaurants.set(requestKey, rooms);
+      }
+
+      if (rooms.has(roomName)) return false;
+      rooms.add(roomName);
+
+      let owners = restaurantRoomOwners.get(roomName);
+      if (!owners) {
+        owners = new Set();
+        restaurantRoomOwners.set(roomName, owners);
+      }
+      owners.add(requestKey);
+
+      socket.join(roomName);
+      return true;
+    };
 
     // Handle room subscription with canonical alias resolution (Branch ID <-> Discovery ID <-> Slug)
     socket.on("join_restaurant", async (restaurantId) => {
-      if (!restaurantId) return;
-      const cleanId = String(restaurantId).trim();
+      const cleanId = normalizeRoomIdentifier(restaurantId);
+      if (!cleanId) return;
+
+      if (!joinedRestaurants.has(cleanId) && joinedRestaurants.size >= MAX_RESTAURANT_ROOMS_PER_SOCKET) {
+        console.warn(`⚠️ [Socket ${socket.id}] Restaurant room subscription limit reached`);
+        return;
+      }
 
       // 1. Join requested room immediately
-      socket.join(`restaurant_${cleanId}`);
-      console.log(`🔌 [Socket ${socket.id}] Joined room: restaurant_${cleanId}`);
+      if (joinTrackedRestaurantRoom(cleanId, `restaurant_${cleanId}`)) {
+        console.log(`🔌 [Socket ${socket.id}] Joined room: restaurant_${cleanId}`);
+      }
 
       // 2. Resolve aliases so client receives events whether emitted by BranchId, DiscoveryId, or Slug
+      const isObjectId = /^[0-9a-fA-F]{24}$/.test(cleanId);
+      if (!isObjectId || pendingAliasLookups.has(cleanId)) return;
+
+      pendingAliasLookups.add(cleanId);
       try {
-        const isObjectId = /^[0-9a-fA-F]{24}$/.test(cleanId);
-        if (isObjectId) {
-          const { default: DiscoveryRestaurant } = await import("../models/discovery.model.js");
-          const disc = await DiscoveryRestaurant.findOne({
-            $or: [{ _id: cleanId }, { restaurantId: cleanId }],
-          }).select("_id restaurantId slug").lean();
+        // Cold Vercel instances may not have opened MongoDB yet.
+        await connectDB();
+        if (!joinedRestaurants.has(cleanId)) return;
 
-          if (disc) {
-            const branchRoom = `restaurant_${disc.restaurantId}`;
-            const discRoom = `restaurant_${disc._id}`;
-            const slugRoom = disc.slug ? `restaurant_${disc.slug}` : null;
+        const { default: DiscoveryRestaurant } = await import("../models/discovery.model.js");
+        if (!joinedRestaurants.has(cleanId)) return;
 
-            socket.join(branchRoom);
-            socket.join(discRoom);
-            if (slugRoom) socket.join(slugRoom);
-            console.log(`🔌 [Socket ${socket.id}] Joined canonical rooms: ${branchRoom}, ${discRoom}${slugRoom ? ', ' + slugRoom : ''}`);
-          }
+        const disc = await DiscoveryRestaurant.findOne({
+          $or: [{ _id: cleanId }, { restaurantId: cleanId }],
+        }).select("_id restaurantId slug").lean();
+
+        // Client may have left while the database lookup was in flight.
+        if (!disc || !joinedRestaurants.has(cleanId)) return;
+
+        const aliasRooms = [];
+        if (disc.restaurantId) aliasRooms.push(`restaurant_${disc.restaurantId}`);
+        if (disc._id) aliasRooms.push(`restaurant_${disc._id}`);
+        if (disc.slug) aliasRooms.push(`restaurant_${disc.slug}`);
+
+        const joinedAliases = [];
+        for (const room of aliasRooms) {
+          if (!joinedRestaurants.has(cleanId)) break;
+          if (joinTrackedRestaurantRoom(cleanId, room)) joinedAliases.push(room);
+        }
+
+        if (joinedAliases.length > 0) {
+          console.log(`🔌 [Socket ${socket.id}] Joined canonical rooms: ${joinedAliases.join(", ")}`);
         }
       } catch (err) {
-        // Non-blocking alias lookup
+        // Non-blocking alias lookup; the requested room remains joined.
+        console.warn(`⚠️ [Socket ${socket.id}] Restaurant alias lookup skipped: ${err.message}`);
+      } finally {
+        pendingAliasLookups.delete(cleanId);
       }
     });
 
     socket.on("leave_restaurant", (restaurantId) => {
-      if (!restaurantId) return;
-      const cleanId = String(restaurantId).trim();
-      socket.leave(`restaurant_${cleanId}`);
-      console.log(`🔌 [Socket ${socket.id}] Left room: restaurant_${cleanId}`);
+      const cleanId = normalizeRoomIdentifier(restaurantId);
+      if (!cleanId) return;
+
+      const rooms = joinedRestaurants.get(cleanId);
+      if (!rooms) return;
+
+      joinedRestaurants.delete(cleanId);
+      const leftRooms = [];
+
+      for (const roomName of rooms) {
+        const owners = restaurantRoomOwners.get(roomName);
+        if (!owners) continue;
+        owners.delete(cleanId);
+        if (owners.size === 0) {
+          restaurantRoomOwners.delete(roomName);
+          socket.leave(roomName);
+          leftRooms.push(roomName);
+        }
+      }
+
+      if (leftRooms.length > 0) {
+        console.log(`🔌 [Socket ${socket.id}] Left rooms: ${leftRooms.join(", ")}`);
+      }
     });
 
     socket.on("join_user", (userId) => {
-      if (userId) {
-        socket.join(`user_${userId}`);
-        console.log(`🔌 [Socket ${socket.id}] Joined user room: user_${userId}`);
+      const cleanId = normalizeRoomIdentifier(userId);
+      const user = socket.data.user;
+      if (!user || !cleanId || cleanId !== user.id) {
+        if (cleanId) {
+          console.warn(`⚠️ [Socket ${socket.id}] Rejected unauthorized join_user`);
+        }
+        return;
       }
+
+      socket.join(`user_${user.id}`);
+      console.log(`🔌 [Socket ${socket.id}] Joined user room: user_${user.id}`);
     });
 
     socket.on("join_admin", (adminId) => {
-      if (adminId) {
-        socket.join(`admin_${adminId}`);
-        socket.join("admin_global");
-        console.log(`🔌 [Socket ${socket.id}] Joined admin room: admin_${adminId}`);
+      const user = socket.data.user;
+      if (!user || !hasAdminRole(user)) {
+        console.warn(`⚠️ [Socket ${socket.id}] Rejected unauthorized join_admin`);
+        return;
       }
+
+      const cleanId = adminId === undefined || adminId === null ? user.id : normalizeRoomIdentifier(adminId);
+      if (!cleanId || cleanId !== user.id) {
+        console.warn(`⚠️ [Socket ${socket.id}] Rejected mismatched join_admin`);
+        return;
+      }
+
+      socket.join(`admin_${user.id}`);
+      socket.join("admin_global");
+      console.log(`🔌 [Socket ${socket.id}] Joined admin room: admin_${user.id}`);
     });
 
     socket.on("disconnect", (reason) => {
@@ -216,6 +424,41 @@ export const initSocket = (server) => {
 
 export const getIO = () => {
   return io;
+};
+
+/**
+ * Close Socket.IO and Redis Pub/Sub clients cleanly (used during shutdown/tests).
+ */
+export const shutdownSocket = async () => {
+  pendingCrossInstanceMessages.length = 0;
+  isPubSubActive = false;
+
+  const clients = [pubClient, subClient];
+  pubClient = null;
+  subClient = null;
+  for (const client of clients) {
+    try {
+      client?.disconnect();
+    } catch (err) {}
+  }
+
+  const activeIo = io;
+  io = null;
+  if (activeIo) {
+    await new Promise((resolve) => {
+      activeIo.close(() => resolve());
+    });
+  }
+};
+
+const emitToRoom = (room, event, payload) => {
+  if (io) io.to(room).emit(event, payload);
+  broadcastCrossInstance(room, event, payload);
+};
+
+const emitToAll = (event, payload) => {
+  if (io) io.emit(event, payload);
+  broadcastCrossInstance(null, event, payload);
 };
 
 /**
@@ -236,15 +479,10 @@ export const emitTableAvailabilityChanged = ({ restaurantId, date, time, tableId
   };
 
   const room = `restaurant_${restaurantId}`;
-
-  // 1. Local in-memory broadcast
   if (io) {
-    io.to(room).emit("table:availability_changed", payload);
     console.log(`📡 [Socket Local] table:availability_changed emitted to ${room}:`, payload);
   }
-
-  // 2. Cross-instance Redis broadcast
-  broadcastCrossInstance(room, "table:availability_changed", payload);
+  emitToRoom(room, "table:availability_changed", payload);
 };
 
 /**
@@ -264,15 +502,11 @@ export const emitBookingConfirmed = ({ restaurantId, userId, booking }) => {
   };
 
   if (restaurantId) {
-    const room = `restaurant_${restaurantId}`;
-    if (io) io.to(room).emit("booking:confirmed", safeBooking);
-    broadcastCrossInstance(room, "booking:confirmed", safeBooking);
+    emitToRoom(`restaurant_${restaurantId}`, "booking:confirmed", safeBooking);
   }
 
   if (userId) {
-    const room = `user_${userId}`;
-    if (io) io.to(room).emit("booking:confirmed", safeBooking);
-    broadcastCrossInstance(room, "booking:confirmed", safeBooking);
+    emitToRoom(`user_${userId}`, "booking:confirmed", safeBooking);
   }
 };
 
@@ -283,15 +517,11 @@ export const emitBookingCancelled = ({ restaurantId, userId, bookingId, tableIds
   const payload = { bookingId, tableIds, date, time, status: "cancelled" };
 
   if (restaurantId) {
-    const room = `restaurant_${restaurantId}`;
-    if (io) io.to(room).emit("booking:cancelled", payload);
-    broadcastCrossInstance(room, "booking:cancelled", payload);
+    emitToRoom(`restaurant_${restaurantId}`, "booking:cancelled", payload);
   }
 
   if (userId) {
-    const room = `user_${userId}`;
-    if (io) io.to(room).emit("booking:cancelled", payload);
-    broadcastCrossInstance(room, "booking:cancelled", payload);
+    emitToRoom(`user_${userId}`, "booking:cancelled", payload);
   }
 };
 
@@ -309,14 +539,21 @@ export const emitBookingCreated = ({ restaurantId, userId, booking }) => {
   };
 
   if (restaurantId) {
-    const room = `restaurant_${restaurantId}`;
-    if (io) io.to(room).emit("booking:created", safeBooking);
-    broadcastCrossInstance(room, "booking:created", safeBooking);
+    emitToRoom(`restaurant_${restaurantId}`, "booking:created", safeBooking);
   }
 
   if (userId) {
-    const room = `user_${userId}`;
-    if (io) io.to(room).emit("booking:created", safeBooking);
-    broadcastCrossInstance(room, "booking:created", safeBooking);
+    emitToRoom(`user_${userId}`, "booking:created", safeBooking);
   }
+};
+
+/**
+ * Emit rating updates locally and across all instances (restaurant room + discovery feed)
+ */
+export const emitRestaurantRatingUpdated = (restaurantId, payload) => {
+  if (!restaurantId) return;
+
+  const room = `restaurant_${restaurantId}`;
+  emitToRoom(room, "restaurant_rating_updated", payload);
+  emitToAll("discovery_rating_updated", payload);
 };

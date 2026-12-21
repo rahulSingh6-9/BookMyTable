@@ -4,7 +4,7 @@ import Booking from "../../models/booking.model.js";
 import Restaurant from "../../models/restaurant.model.js";
 import BranchMembership from "../../models/branchmemberships.model.js";
 import { syncRestaurantToDiscovery } from "../discovery/discovery.service.js";
-import { getIO } from "../../config/socket.js";
+import { emitRestaurantRatingUpdated } from "../../config/socket.js";
 import { getScheduledEpoch } from "../booking/booking.service.js";
 
 /**
@@ -90,22 +90,16 @@ export const recalculateRestaurantAggregate = async (restaurantId, session = nul
     console.warn("⚠️ [Discovery Sync Warning] Failed to sync discovery rating:", err.message);
   }
 
-  // Broadcast real-time socket event to all clients
+  // Broadcast real-time socket event locally + across instances
   try {
-    const io = getIO();
-    if (io) {
-      const payload = {
-        restaurantId: String(restaurantObjectId),
-        averageRating,
-        totalReviews,
-        ratingBreakdown,
-        starDistribution,
-      };
-      // Broadcast to restaurant-specific room
-      io.to(`restaurant_${restaurantObjectId}`).emit("restaurant_rating_updated", payload);
-      // Broadcast to general discovery feed
-      io.emit("discovery_rating_updated", payload);
-    }
+    const payload = {
+      restaurantId: String(restaurantObjectId),
+      averageRating,
+      totalReviews,
+      ratingBreakdown,
+      starDistribution,
+    };
+    emitRestaurantRatingUpdated(restaurantObjectId, payload);
   } catch (err) {
     console.warn("⚠️ [Socket Warning] Could not emit rating update:", err.message);
   }
