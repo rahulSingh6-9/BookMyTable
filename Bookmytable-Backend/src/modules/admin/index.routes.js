@@ -8,6 +8,7 @@ import adminSubscriptionRoutes from "./subscriptions/adminSubscription.routes.js
 import adminModerationRoutes from "./moderation/adminModeration.routes.js";
 import adminManagementRoutes from "./management/management.routes.js";
 import adminLogRoutes from "./logs/adminLog.routes.js";
+import adminAppUpdateRoutes from "./appUpdates/adminAppUpdate.routes.js";
 import adminExportRoutes from "./admin.routes.js";
 
 const router = express.Router();
@@ -21,6 +22,7 @@ router.use("/subscriptions", adminSubscriptionRoutes);
 router.use("/moderation", adminModerationRoutes);
 router.use("/management", adminManagementRoutes);
 router.use("/logs", adminLogRoutes);
+router.use("/app-updates", adminAppUpdateRoutes);
 router.use("/", adminExportRoutes);
 
 export default router;

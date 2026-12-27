@@ -25,6 +25,7 @@ import aiRoutes from "../modules/ai/routes/ai.routes.js";
 import paymentRoutes from "../modules/payments/payment.routes.js";
 import adminRoutes from "../modules/admin/index.routes.js";
 import reviewRoutes from "../modules/review/review.routes.js";
+import appUpdateRoutes from "../modules/app-update/appUpdate.routes.js";
 
 // Specific public controllers
 import { validateInviteController, acceptInviteController } from "../modules/staff/staff.controller.js";
@@ -39,6 +40,7 @@ const router = express.Router();
 router.use("/auth", authRoutes);
 router.use("/verification", verificationRoutes);
 router.use("/discovery", discoveryRoutes);
+router.use("/app-updates", appUpdateRoutes);
 
 // Public Subscription Plans (for pricing page / onboarding)
 router.get("/restaurants/subscriptions/public/plans", async (req, res) => {

@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "node --watch server.js",
     "start": "node server.js",
-    "test": "node --test --test-concurrency=1 tests/db.test.mjs tests/rest.integration.test.mjs tests/socket.integration.test.mjs tests/socket.cross-instance.test.mjs"
+    "test": "node --test --test-concurrency=1 tests/db.test.mjs tests/rest.integration.test.mjs tests/socket.integration.test.mjs tests/socket.cross-instance.test.mjs tests/appUpdate.test.mjs"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
