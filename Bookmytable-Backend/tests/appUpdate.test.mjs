@@ -8,6 +8,8 @@ import mongoose from "mongoose";
 // Set JWT_SECRET BEFORE dynamically importing modules that evaluate src/config/env.js.
 // This ensures tests pass in clean/CI environments with no local .env file.
 process.env.JWT_SECRET = process.env.JWT_SECRET || "app-update-unit-test-secret";
+const TEST_CI_API_KEY = "app-update-ci-unit-test-key-not-a-secret";
+process.env.BMT_CI_API_KEY = TEST_CI_API_KEY;
 
 const { default: AppVersion } = await import("../src/models/appVersion.model.js");
 const { default: appUpdateRoutes } = await import("../src/modules/app-update/appUpdate.routes.js");
@@ -504,6 +506,118 @@ test("App update APIs enforce auth, role restrictions, validation, versioning, m
   body = await res.json();
   assert.equal(body.data.updateAvailable, false);
   assert.ok(createdV3._id);
+});
+
+test("CI API key can publish releases only, preserving admin JWT and payload validation", async (t) => {
+  const srv = await createTestServer();
+  const mockDb = withMockDb([]);
+  t.after(async () => {
+    mockDb.restore();
+    await srv.close();
+  });
+
+  const registerUrl = `${srv.baseUrl}/api/admin/app-updates`;
+  const basePayload = {
+    platform: "android",
+    versionName: "2.0.0",
+    versionCode: 2,
+    downloadUrl: VALID_URL,
+    releaseNotes: "CI release",
+    isMandatory: false,
+    minSupportedVersionCode: 1,
+    checksum: VALID_SHA,
+  };
+  const ciHeaders = {
+    "Content-Type": "application/json",
+    "X-CI-API-Key": TEST_CI_API_KEY,
+    "X-Forwarded-Proto": "https",
+  };
+
+  // Missing and invalid CI credentials return 401 and never echo the key.
+  let res = await fetch(registerUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(basePayload),
+  });
+  assert.equal(res.status, 401);
+
+  res = await fetch(registerUrl, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CI-API-Key": "wrong-ci-key",
+      "X-Forwarded-Proto": "https",
+    },
+    body: JSON.stringify(basePayload),
+  });
+  assert.equal(res.status, 401);
+
+  // Existing payload validation still applies to CI-authenticated requests.
+  res = await fetch(registerUrl, {
+    method: "POST",
+    headers: ciHeaders,
+    body: JSON.stringify({
+      ...basePayload,
+      downloadUrl: "http://insecure.example.com/app.apk",
+    }),
+  });
+  assert.equal(res.status, 400);
+
+  // Valid CI key can register a release without an admin JWT.
+  res = await fetch(registerUrl, {
+    method: "POST",
+    headers: ciHeaders,
+    body: JSON.stringify(basePayload),
+  });
+  assert.equal(res.status, 201);
+  let body = await res.json();
+  assert.equal(body.data.versionCode, 2);
+  assert.equal(body.data.isActive, true);
+  assert.equal(body.data.createdBy, null);
+  assert.ok(!JSON.stringify(body).includes(TEST_CI_API_KEY));
+  const createdId = body.data._id;
+
+  // CI key cannot access list, active, or deactivate admin routes.
+  for (const [method, path] of [
+    ["GET", ""],
+    ["GET", "/active"],
+    ["PATCH", `/${createdId}/deactivate`],
+  ]) {
+    res = await fetch(`${registerUrl}${path}`, {
+      method,
+      headers: {
+        "X-CI-API-Key": TEST_CI_API_KEY,
+        "X-Forwarded-Proto": "https",
+      },
+    });
+    assert.equal(res.status, 401, `${method} ${path} must reject the CI API key`);
+  }
+  assert.equal(mockDb.getDocs().find((d) => d.versionCode === 2).isActive, true);
+
+  // Existing super-admin JWT release registration flow remains intact.
+  const superAdminToken = sign(["super_admin"]);
+  res = await fetch(registerUrl, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${superAdminToken}`,
+    },
+    body: JSON.stringify({
+      ...basePayload,
+      versionName: "2.0.1",
+      versionCode: 3,
+    }),
+  });
+  assert.equal(res.status, 201);
+  body = await res.json();
+  assert.equal(body.data.versionCode, 3);
+  assert.equal(body.data.createdBy, "650000000000000000000001");
+
+  // Public update check remains public.
+  res = await fetch(`${srv.baseUrl}/api/app-updates/android?currentVersionCode=2`);
+  assert.equal(res.status, 200);
+  body = await res.json();
+  assert.equal(body.data.latestVersionCode, 3);
 });
 
 test("Publish handles MongoDB transactions, rollback on create failure, and E11000 conflict as HTTP 409", async (t) => {
