@@ -157,4 +157,72 @@
     -ms-overflow-style: none;
     scrollbar-width: none;
   }
+
+  /* Scoped polish for the BookMyTable AI concierge widget */
+  .ai-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(198, 163, 106, 0.55) transparent;
+  }
+  .ai-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .ai-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .ai-scrollbar::-webkit-scrollbar-thumb {
+    background-color: rgba(198, 163, 106, 0.55);
+    border-radius: 9999px;
+  }
+  .ai-scrollbar:hover::-webkit-scrollbar-thumb {
+    background-color: rgba(116, 29, 39, 0.35);
+  }
+
+  .ai-message-enter {
+    animation: ai-message-enter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .ai-typing-dot {
+    animation: ai-typing-bounce 1.1s ease-in-out infinite;
+  }
+  .ai-stream-caret {
+    animation: ai-stream-caret 1s steps(2, start) infinite;
+  }
+}
+
+@keyframes ai-message-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ai-typing-bounce {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  30% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+@keyframes ai-stream-caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-message-enter,
+  .ai-typing-dot,
+  .ai-stream-caret {
+    animation: none;
+  }
 }

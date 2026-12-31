@@ -17,6 +17,7 @@ import { RestaurantMenuTabs } from "@/components/restaurant/RestaurantMenuTabs";
 
 // Services
 import { getRestaurantDetails, getRestaurantMenu } from "@/services/discovery.service";
+import { trackInteraction, trackOncePerSession } from "@/services/interaction.service";
 
 export default function RestaurantDetail() {
   const { slug } = useParams();
@@ -32,6 +33,23 @@ export default function RestaurantDetail() {
   });
 
   const restaurant = detailsRes?.data?.data;
+  const restaurantId = restaurant?._id || restaurant?.restaurantId || restaurant?.id;
+  const restaurantKey = restaurantId ? String(restaurantId) : null;
+  const isDemoRoute = Boolean(slug && slug.startsWith("demo-"));
+
+  // Track one real restaurant view per restaurant per browser session
+  useEffect(() => {
+    if (!restaurant || !restaurantKey || isDemoRoute) return;
+    trackOncePerSession("restaurant_view", restaurantKey, {
+      restaurant_id: restaurantKey,
+      metadata: {
+        source_page: "restaurant_detail",
+        restaurant_name: restaurant.name || restaurant.branchName || undefined,
+        restaurant_slug: restaurant.slug || undefined,
+        city: restaurant.city || restaurant.address?.city || undefined,
+      },
+    });
+  }, [restaurant, restaurantKey, isDemoRoute]);
 
   // 2. Fetch Menu for the Menu Tab
   const { data: menuRes, isLoading: menuLoading } = useQuery({
@@ -89,6 +107,20 @@ export default function RestaurantDetail() {
 
   const TABS = ["Book a Table", "Overview", "Review", "Menu"];
 
+  const handleTabSelect = (tab) => {
+    if (tab === "Overview" && restaurantKey && !isDemoRoute) {
+      // Track the first time a visitor opens the restaurant details (Overview) per session
+      trackOncePerSession("restaurant_details_open", restaurantKey, {
+        restaurant_id: restaurantKey,
+        metadata: {
+          source_page: "restaurant_detail",
+          tab: "overview",
+        },
+      });
+    }
+    setActiveTab(tab);
+  };
+
   return (
     <div ref={pageRef} className="min-h-screen bg-background pb-20">
       {/* 1. Hero Section */}
@@ -102,7 +134,7 @@ export default function RestaurantDetail() {
               {TABS.map((tab) => (
                 <button
                   key={tab}
-                  onClick={() => setActiveTab(tab)}
+                  onClick={() => handleTabSelect(tab)}
                   className={cn(
                     "py-4 px-2 text-sm md:text-lg font-bold whitespace-nowrap border-b-[3px] transition-all",
                     activeTab === tab 
@@ -148,7 +180,7 @@ export default function RestaurantDetail() {
 
           {activeTab === "Menu" && (
             <motion.div key="menu" data-reveal initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
-              <RestaurantMenuTabs menuRes={menuRes} menuLoading={menuLoading} isViewOnly={true} />
+              <RestaurantMenuTabs menuRes={menuRes} menuLoading={menuLoading} isViewOnly={true} restaurantId={restaurantKey} />
             </motion.div>
           )}
 

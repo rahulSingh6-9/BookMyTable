@@ -29,6 +29,7 @@ import { cn } from "@/lib/utils";
 import { useFavoritesStore } from "@/store/useFavoritesStore";
 import { useAuth } from "@/context/AuthContext";
 import { DemoRestaurantModal } from "@/components/common/DemoRestaurantModal";
+import { trackInteraction } from "@/services/interaction.service";
 
 // Merge real + dummy restaurants: real first, then fill with demo entries
 function buildCombinedList(realList, demoList, totalCount = 8) {
@@ -342,12 +343,27 @@ export function RestaurantCard({ restaurant, onBook }) {
     toggleFavorite(id, restaurant.name);
   };
 
+  const trackCardClick = (target) => {
+    if (restaurant.isDemo || !id) return;
+    trackInteraction("restaurant_card_click", {
+      restaurant_id: String(id),
+      metadata: {
+        source_page: "customer_home",
+        target,
+        restaurant_name: restaurant.name || undefined,
+      },
+    });
+  };
+
   const handleCardClick = (e) => {
     if (restaurant.isDemo) {
       e.preventDefault();
       e.stopPropagation();
       setIsDemoModalOpen(true);
+      return;
     }
+    // Real card click → fire-and-forget analytics (never blocks navigation)
+    trackCardClick("card");
   };
 
   const handleSlotClick = (e) => {
@@ -358,6 +374,7 @@ export function RestaurantCard({ restaurant, onBook }) {
     } else if (onBook) {
       e.preventDefault();
       e.stopPropagation();
+      trackCardClick("slot");
       onBook();
     }
   };

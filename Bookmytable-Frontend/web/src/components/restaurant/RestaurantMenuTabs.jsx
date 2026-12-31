@@ -4,13 +4,29 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useCart } from "@/context/CartContext";
 import { toast } from "sonner";
+import { trackInteraction } from "@/services/interaction.service";
 
-export function RestaurantMenuTabs({ menuRes, menuLoading, isViewOnly = false }) {
+export function RestaurantMenuTabs({ menuRes, menuLoading, isViewOnly = false, restaurantId }) {
   const [activeCategory, setActiveCategory] = useState("All");
   const { cartItems, addToCart, updateQuantity, reservationDetails } = useCart();
 
   const handleAddToCart = (item) => {
     addToCart(item);
+  };
+
+  // Fire-and-forget analytics when a real menu item is clicked/viewed
+  const handleMenuItemView = (item) => {
+    if (!restaurantId || !item?._id || String(restaurantId).startsWith("demo-")) return;
+    trackInteraction("menu_item_view", {
+      restaurant_id: String(restaurantId),
+      menu_item_id: String(item._id),
+      metadata: {
+        item_name: item.name || undefined,
+        category: item.category?.name || undefined,
+        food_type: item.foodType || undefined,
+        source_page: isViewOnly ? "restaurant_detail_menu" : "restaurant_booking_menu",
+      },
+    });
   };
 
   const handleUpdateQuantity = (itemId, delta) => {
@@ -64,7 +80,7 @@ export function RestaurantMenuTabs({ menuRes, menuLoading, isViewOnly = false })
       ) : (
         <div className="grid grid-cols-1 gap-5">
           {filteredMenu.map((item) => (
-            <div key={item._id} className="flex gap-4 p-5 rounded-2xl border border-border/60 bg-card hover:border-primary/40 hover:shadow-lg transition-all duration-300 group">
+            <div key={item._id} onClick={() => handleMenuItemView(item)} className="flex gap-4 p-5 rounded-2xl border border-border/60 bg-card hover:border-primary/40 hover:shadow-lg transition-all duration-300 group">
               {/* Item Info */}
               <div className="flex-1 flex flex-col justify-center">
                 <div>

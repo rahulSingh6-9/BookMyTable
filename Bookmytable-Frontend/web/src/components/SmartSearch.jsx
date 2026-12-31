@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Search, MapPin, Calendar, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { trackInteraction } from "@/services/interaction.service";
 
 function SmartSearch() {
   const navigate = useNavigate();
@@ -11,7 +12,17 @@ function SmartSearch() {
   const [guests, setGuests] = useState("2");
   
   const handleSearch = () => {
-    if (searchQuery.trim()) {
+    const trimmedQuery = searchQuery.trim();
+    if (trimmedQuery) {
+      // Real search submitted from the hero widget (fire-and-forget)
+      trackInteraction("restaurant_search", {
+        search_query: trimmedQuery,
+        metadata: {
+          source_page: "smart_search",
+          has_date: Boolean(date.trim()),
+          guests: Number(guests) || 0,
+        },
+      });
       navigate(`/search?q=${encodeURIComponent(searchQuery)}`);
     } else {
       navigate("/search");

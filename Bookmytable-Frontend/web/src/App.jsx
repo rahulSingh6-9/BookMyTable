@@ -3,6 +3,8 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { CartProvider } from "@/context/CartContext";
+import { AiChatProvider } from "@/context/AiChatContext";
+import AiChatWidget from "@/components/ai/AiChatWidget";
 import { customerRoutes } from "./modules/customer/routes/customer.routes";
 import Index from "./pages/Index";
 import Discover from "./pages/Discover";
@@ -82,6 +84,7 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
+      <AiChatProvider>
       <ScrollToTop />
       <BarbaPageTransition>
         {(renderLocation) => (
@@ -244,6 +247,8 @@ const App = () => (
           </Routes>
         )}
       </BarbaPageTransition>
+      <AiChatWidget />
+      </AiChatProvider>
       </BrowserRouter>
     </TooltipProvider>
   </CartProvider>

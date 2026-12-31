@@ -21,6 +21,7 @@ import { getHomepageSections, searchRestaurants, getCities } from "@/services/di
 import { DiscoverCinematicHero } from "@/components/discover/DiscoverCinematicHero";
 import { DiscoverCinematicStory } from "@/components/discover/DiscoverCinematicStory";
 import { dummyRestaurants } from "@/lib/dummyRestaurants";
+import { trackInteraction } from "@/services/interaction.service";
 
 // Static cuisine filters since there's no dedicated /cuisines API
 const CUISINE_FILTERS = [
@@ -65,6 +66,37 @@ export default function Discover() {
       prev.includes(price) ? prev.filter(p => p !== price) : [...prev, price]
     );
   };
+
+  // Fire-and-forget filter analytics (only called from real filter handlers below)
+  const trackFilterApply = (filterType, filterValue, extra = {}) => {
+    trackInteraction("search_filter_apply", {
+      metadata: {
+        source_page: "discover",
+        filter_type: filterType,
+        filter_value: String(filterValue),
+        ...extra,
+      },
+    });
+  };
+
+  // Track real searches after the user pauses typing (debounced)
+  useEffect(() => {
+    const trimmed = search.trim();
+    if (trimmed.length < 2) return undefined;
+
+    const timer = setTimeout(() => {
+      trackInteraction("restaurant_search", {
+        search_query: trimmed,
+        metadata: {
+          source_page: "discover",
+          active_cuisine: activeCuisine,
+          selected_city: selectedCity,
+        },
+      });
+    }, 900);
+
+    return () => clearTimeout(timer);
+  }, [search, activeCuisine, selectedCity]);
 
   // 1. Fetch distinct cities
   const { data: citiesRes } = useQuery({
@@ -332,7 +364,10 @@ export default function Discover() {
                       {[0, 3, 4, 4.5].map((rating) => (
                         <button
                           key={rating}
-                          onClick={() => setMinRating(rating)}
+                          onClick={() => {
+                            setMinRating(rating);
+                            if (rating !== minRating) trackFilterApply("min_rating", rating);
+                          }}
                           className={`flex items-center justify-between rounded-lg border px-4 py-3 text-sm transition-colors ${minRating === rating ? "border-primary bg-primary/5 text-primary" : "border-border hover:bg-muted"}`}
                         >
                           <span className="font-medium">{rating === 0 ? "Any Rating" : `${rating}+ Stars`}</span>
@@ -344,7 +379,13 @@ export default function Discover() {
                 </div>
                 <SheetFooter>
                   <SheetClose asChild>
-                    <Button type="submit" className="w-full">Apply Filters</Button>
+                    <Button
+                      type="submit"
+                      className="w-full"
+                      onClick={() => trackFilterApply("rating_panel", minRating, { active_cuisine: activeCuisine, selected_city: selectedCity })}
+                    >
+                      Apply Filters
+                    </Button>
                   </SheetClose>
                 </SheetFooter>
               </SheetContent>
@@ -368,6 +409,7 @@ export default function Discover() {
                     <CommandItem 
                       value="All"
                       onSelect={() => {
+                        if (selectedCity !== "All") trackFilterApply("city", "All");
                         setSelectedCity("All");
                         setOpenLocation(false);
                       }}
@@ -382,6 +424,7 @@ export default function Discover() {
                           key={city}
                           value={city}
                           onSelect={() => {
+                            if (selectedCity !== city) trackFilterApply("city", city);
                             setSelectedCity(city);
                             setOpenLocation(false);
                           }}
@@ -402,7 +445,10 @@ export default function Discover() {
             {CUISINE_FILTERS.map((c) => (
               <button
                 key={c}
-                onClick={() => setActiveCuisine(c)}
+                onClick={() => {
+                  if (c !== activeCuisine) trackFilterApply("cuisine", c);
+                  setActiveCuisine(c);
+                }}
                 className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${activeCuisine === c ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground hover:bg-secondary/80"}`}
               >
                 {c}

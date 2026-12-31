@@ -2,12 +2,15 @@ import { socket } from "@/services/socket";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Star, MapPin, Clock, Heart } from "lucide-react";
+import { Star, MapPin, Clock, Heart, GripVertical, MessageSquarePlus } from "lucide-react";
+import { useDraggable } from "@dnd-kit/react";
+import { useAiChatContext, buildRestaurantAttachment } from "@/context/AiChatContext";
 import { Badge } from "@/components/ui/badge";
 import { useFavoritesStore } from "@/store/useFavoritesStore";
 import { useEffect } from "react";
 import { DemoRestaurantModal } from "@/components/common/DemoRestaurantModal";
 import { useUserLocation, calculateDistance } from "@/hooks/useUserLocation";
+import { trackInteraction } from "@/services/interaction.service";
 
 
 function RestaurantCard({ restaurant, index = 0, disableInitialAnimation = false }) {
@@ -45,6 +48,23 @@ function RestaurantCard({ restaurant, index = 0, disableInitialAnimation = false
   }, [initialize]);
 
   const id = restaurant.restaurantId || restaurant._id || restaurant.id;
+  const aiChat = useAiChatContext();
+  const attachmentPayload = buildRestaurantAttachment(restaurant);
+  const { ref: dragRef, handleRef, isDragging } = useDraggable({
+    id: `restaurant-card-${String(id || index)}`,
+    disabled: Boolean(restaurant.isDemo || !attachmentPayload || !aiChat),
+    data: {
+      type: "restaurant",
+      restaurant: attachmentPayload,
+    },
+  });
+
+  const handleAddToAiChat = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (restaurant.isDemo || !aiChat) return;
+    aiChat.openWithRestaurant(restaurant);
+  };
   const isLiked =
     favoriteIds.includes(id) ||
     (restaurant._id && favoriteIds.includes(String(restaurant._id))) ||
@@ -61,7 +81,18 @@ function RestaurantCard({ restaurant, index = 0, disableInitialAnimation = false
       e.preventDefault();
       e.stopPropagation();
       setIsDemoModalOpen(true);
+      return;
     }
+    // Real card click → fire-and-forget analytics (never blocks navigation)
+    trackInteraction("restaurant_card_click", {
+      restaurant_id: id ? String(id) : undefined,
+      metadata: {
+        source_page: typeof window !== "undefined" ? window.location.pathname : "unknown",
+        position: Number.isFinite(index) ? index : 0,
+        restaurant_name: restaurant.name || restaurant.branchName || undefined,
+        restaurant_slug: restaurant.slug || undefined,
+      },
+    });
   };
 
   const getPriceRange = (costForTwo) => {
@@ -93,11 +124,12 @@ function RestaurantCard({ restaurant, index = 0, disableInitialAnimation = false
   return (
     <>
       <motion.div
+        ref={dragRef}
         initial={disableInitialAnimation ? false : { opacity: 0, y: 20 }}
         animate={disableInitialAnimation ? undefined : { opacity: 1, y: 0 }}
         transition={disableInitialAnimation ? undefined : { delay: index * 0.08, duration: 0.4 }}
-        whileHover={{ y: -4 }}
-        className="group w-full h-full flex flex-col"
+        whileHover={isDragging ? undefined : { y: -4 }}
+        className={`group w-full h-full flex flex-col transition-opacity ${isDragging ? "opacity-50" : "opacity-100"}`}
       >
         <Link
           to={restaurant.isDemo ? "#" : `/restaurant/${restaurant.slug || restaurant.restaurantId || restaurant.id}`}
@@ -113,14 +145,45 @@ function RestaurantCard({ restaurant, index = 0, disableInitialAnimation = false
                 className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                 loading="lazy"
               />
-              <button
-                onClick={toggleLike}
-                className="absolute top-3 left-3 flex h-8 w-8 items-center justify-center rounded-full bg-background/80 backdrop-blur-sm transition-colors hover:bg-background z-10"
-              >
-                <Heart 
-                  className={`h-4 w-4 transition-colors ${isLiked ? "fill-red-500 text-red-500" : "text-foreground"}`} 
-                />
-              </button>
+              <div className="absolute top-3 left-3 flex items-center gap-1.5 z-10">
+                <button
+                  onClick={toggleLike}
+                  aria-label={isLiked ? "Remove from favorites" : "Add to favorites"}
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-background/80 backdrop-blur-sm transition-colors hover:bg-background"
+                >
+                  <Heart 
+                    className={`h-4 w-4 transition-colors ${isLiked ? "fill-red-500 text-red-500" : "text-foreground"}`} 
+                  />
+                </button>
+                {!restaurant.isDemo && aiChat && (
+                  <>
+                    <button
+                      ref={handleRef}
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                      }}
+                      title="Drag to AI Assistant"
+                      aria-label={`Drag ${restaurant.name} to AI Assistant`}
+                      data-testid="restaurant-drag-handle"
+                      className="hidden sm:flex h-8 w-8 cursor-grab items-center justify-center rounded-full bg-background/80 text-foreground/80 backdrop-blur-sm transition-colors hover:bg-background hover:text-[#741D27] active:cursor-grabbing"
+                    >
+                      <GripVertical className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleAddToAiChat}
+                      title="Add to AI Chat"
+                      aria-label={`Add ${restaurant.name} to AI Chat`}
+                      data-testid="restaurant-add-to-ai"
+                      className="flex h-8 w-8 items-center justify-center rounded-full bg-background/80 text-[#741D27] backdrop-blur-sm transition-colors hover:bg-background"
+                    >
+                      <MessageSquarePlus className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </>
+                )}
+              </div>
               <div className="absolute top-3 right-3 flex items-center gap-1.5 z-10">
                 {restaurant.isDemo && (
                   <Badge className="bg-amber-500 text-white font-extrabold border-0 text-[10px] tracking-wider uppercase shadow-sm">

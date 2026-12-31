@@ -28,6 +28,8 @@ export default function RestaurantBooking() {
   const dateParam = searchParams.get("date");
   const timeParam = searchParams.get("time");
   const guestsParam = searchParams.get("guests") ? Number(searchParams.get("guests")) : 2;
+  const tableIdParam = searchParams.get("tableId");
+  const preselectAppliedRef = useRef(null);
 
   // Demo slug boundary guard — redirect demo entries back to discover
   useEffect(() => {
@@ -199,6 +201,53 @@ export default function RestaurantBooking() {
     return matchingTables.filter(t => selectedTableIds.includes(t.id));
   }, [matchingTables, selectedTableIds]);
 
+  // Auto-select table transferred from AI table card (tableId query param or route state)
+  useEffect(() => {
+    const requestedTableId = tableIdParam || location.state?.preselectedTable?.tableId || null;
+    if (!requestedTableId) return;
+    if (availabilityLoading || !availabilityRes?.data?.data) return;
+
+    const key = `${slug}|${dateParam}|${timeParam}|${requestedTableId}`;
+    if (preselectAppliedRef.current === key) return;
+    preselectAppliedRef.current = key;
+
+    const found = matchingTables.find(
+      (t) => String(t.id) === String(requestedTableId) || String(t._id) === String(requestedTableId)
+    );
+
+    if (!found) {
+      toast.warning("Selected table not found", {
+        description:
+          "The recommended table is not available for this guest count or time slot. Please choose another available table.",
+      });
+      return;
+    }
+
+    if (found.isReserved) {
+      toast.warning(`Table ${found.name || ""} is unavailable`, {
+        description:
+          "This table was reserved or is unavailable for the selected time slot. Please select another available table.",
+      });
+      return;
+    }
+
+    setSelectedTableIds([found.id]);
+    if (found.floorLabel) setActiveFloor(found.floorLabel);
+    toast.success(`Table ${found.name || ""} selected`, {
+      description: `Pre-selected for ${guestsParam} guest${guestsParam === 1 ? "" : "s"} on ${dateParam} at ${timeParam}.`,
+    });
+  }, [
+    tableIdParam,
+    location.state,
+    availabilityLoading,
+    availabilityRes,
+    matchingTables,
+    slug,
+    dateParam,
+    timeParam,
+    guestsParam,
+  ]);
+
   // Sync to Cart
   useEffect(() => {
     // 🛑 CRITICAL FIX: Do not update global CartContext if we are navigating away.
@@ -296,7 +345,7 @@ export default function RestaurantBooking() {
               <div className="flex items-center justify-between mb-6">
                 <h2 className="text-2xl font-black text-foreground tracking-tight">Add to your order <span className="text-muted-foreground/60 text-lg font-bold ml-2">(Optional)</span></h2>
               </div>
-              <RestaurantMenuTabs menuRes={menuRes} menuLoading={menuLoading} />
+              <RestaurantMenuTabs menuRes={menuRes} menuLoading={menuLoading} restaurantId={restaurant?._id || restaurant?.restaurantId || restaurant?.id || slug} />
             </section>
           </div>
 
