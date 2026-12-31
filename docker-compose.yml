@@ -7,11 +7,47 @@ services:
       - "5000:5000"
     env_file:
       - ./Bookmytable-Backend/.env
+    # Container-only override: reach the recommendation service via Docker DNS.
+    # Host `.env` keeps AI_SERVICE_URL=http://127.0.0.1:8000 for host-run backend.
+    environment:
+      AI_SERVICE_URL: http://recommendation:8000
     volumes:
       - ./Bookmytable-Backend:/app
       - backend_node_modules:/app/node_modules
     restart: unless-stopped
     command: npm run dev
+
+  recommendation:
+    build:
+      context: ./bookmytable-recommendation
+      dockerfile: Dockerfile
+    image: book-my-table-recommendation:latest
+    container_name: bookmytable-recommendation
+    restart: unless-stopped
+    env_file:
+      - ./bookmytable-recommendation/.env
+    environment:
+      # Internal Docker DNS for the FastAPI -> Node availability bridge.
+      AI_NODE_BACKEND_URL: http://backend:5000
+      HF_HOME: /cache/huggingface
+      SENTENCE_TRANSFORMERS_HOME: /cache/huggingface/sentence-transformers
+      TOKENIZERS_PARALLELISM: "false"
+      OMP_NUM_THREADS: "2"
+      PYTHONUNBUFFERED: "1"
+    # Internal-only: no host port mapping; reachable on book-my-table_default
+    # as http://recommendation:8000 from the backend container.
+    expose:
+      - "8000"
+    volumes:
+      - recommendation_hf_cache:/cache/huggingface
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5).read()"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    mem_limit: 1536m
+    cpus: 2.0
 
   web-frontend:
     build:
@@ -49,6 +85,7 @@ volumes:
   backend_node_modules:
   web_node_modules:
   admin_node_modules:
+  recommendation_hf_cache:
 
 networks:
   default:

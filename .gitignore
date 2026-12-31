@@ -15,13 +15,23 @@ node_modules/
 .env*
 # But allow .env.example template files to be tracked
 !.env.example
-.env.example
 
-# ───── Build Outputs ─────
+# ───── Build Outputs & Caches ─────
 dist/
 dist-ssr/
 build/
 coverage/
+htmlcov/
+.nyc_output/
+/reports/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
 
 # ───── Editor / IDE ─────
 .vscode/*
@@ -34,6 +44,7 @@ Thumbs.db
 
 # ───── Misc ─────
 scratch/
+.vercel/
 *.suo
 *.ntvs*
 *.njsproj
