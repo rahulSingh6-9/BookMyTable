@@ -31,6 +31,7 @@ import Notification from "../modules/notification/notification.model.js";
 import Review from "./review.model.js";
 import Payment from "./payment.model.js";
 import WebhookEvent from "./webhookEvent.model.js";
+import UserInteraction from "./userInteraction.model.js";
 import AppVersion from "./appVersion.model.js";
 
 export {
@@ -67,5 +68,6 @@ export {
   Review,
   Payment,
   WebhookEvent,
+  UserInteraction,
   AppVersion,
 };

@@ -125,11 +125,17 @@ export const generateAvailability = async (branchSlug, dateStr, partySize, table
     finalTables.push({
       id: table._id,
       name: table.tableCode,
+      displayName: table.displayName || null,
       capacity: table.capacity,
+      minCapacity: table.minCapacity || 1,
+      maxCapacity: table.maxCapacity || table.capacity,
       type: table.type,
       status: isReserved ? "reserved" : table.status,
       price: table.resolvedPrice || 0,
       priceSource: table.priceSource || "none",
+      minimumSpend: table.minimumSpend || 0,
+      requiresDeposit: Boolean(table.requiresDeposit),
+      features: Array.isArray(table.features) ? table.features : [],
       floorLabel: table.floorLabel || "Main Floor",
       sectionLabel: table.sectionLabel || "General",
       availableSlots: tableAvailableSlots

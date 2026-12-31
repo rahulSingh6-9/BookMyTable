@@ -26,7 +26,15 @@ export const initiateHold = async (req, res) => {
       });
     }
 
-    const result = await initiateBookingHold(userId, req.body);
+    const idempotencyKey =
+      req.headers["idempotency-key"] ||
+      req.body?.idempotencyKey ||
+      undefined;
+
+    const result = await initiateBookingHold(userId, {
+      ...req.body,
+      idempotencyKey,
+    });
 
     return res.status(201).json({
       success: true,

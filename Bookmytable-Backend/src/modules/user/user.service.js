@@ -7,6 +7,7 @@ import DiscoveryRestaurant from "../../models/discovery.model.js";
 import Brand from "../../models/brand.model.js";
 import Booking from "../../models/booking.model.js";
 import { notificationService } from "../notification/notification.service.js";
+import { trackFavoriteAdded, trackFavoriteRemoved } from "../interaction/interaction.service.js";
 
 /**
  * =========================================================
@@ -463,7 +464,13 @@ export const addFavoriteService = async (userId, restaurantId) => {
     throw error;
   }
 
-  await Favorite.create({ user: userId, restaurantId: canonicalId });
+  const favorite = await Favorite.create({ user: userId, restaurantId: canonicalId });
+  // Fire-and-forget analytics event (never throws, never blocks the favorite)
+  await trackFavoriteAdded({
+    userId,
+    restaurantId: canonicalId,
+    favoriteId: favorite?._id,
+  });
   return { success: true, restaurantId: canonicalId };
 };
 
@@ -516,6 +523,13 @@ export const removeFavoriteService = async (userId, restaurantId) => {
     error.status = 404;
     throw error;
   }
+
+  // Fire-and-forget analytics event (never throws, never blocks the removal)
+  await trackFavoriteRemoved({
+    userId,
+    restaurantId: deleted.restaurantId,
+    favoriteId: deleted._id,
+  });
 
   return { success: true };
 };

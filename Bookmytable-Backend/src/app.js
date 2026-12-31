@@ -3,6 +3,7 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import apiRouter from "./routes/api.router.js";
 import { errorHandler } from "./middleware/error.middleware.js";
+import { correlationMiddleware } from "./middleware/correlation.middleware.js";
 
 import { env } from "./config/env.js";
 import { connectDB, getDatabaseStatus, classifyMongoError } from "./config/db.js";
@@ -36,6 +37,8 @@ app.use((req, res, next) => {
   next();
 });
 
+app.use(correlationMiddleware);
+
 // CORS Configuration
 const allowedOrigins = [
   "http://localhost:3000",
@@ -61,7 +64,7 @@ app.use(
     },
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "x-branch-id", "x-internal-token", "x-user-id", "x-user-roles", "x-permissions", "x-scope"],
+    allowedHeaders: ["Content-Type", "Authorization", "x-branch-id", "x-internal-token", "x-user-id", "x-user-roles", "x-permissions", "x-scope", "X-Correlation-Id"],
   })
 );
 

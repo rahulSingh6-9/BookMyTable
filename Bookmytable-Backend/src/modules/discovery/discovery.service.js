@@ -102,7 +102,12 @@ export const searchRestaurantsData = async ({ q, city, area, cuisine, lat, lng, 
     .skip(skip)
     .limit(parseInt(limit));
 
-  const total = await DiscoveryRestaurant.countDocuments(query);
+  const countQuery = { ...query };
+  if (countQuery.location?.$near) {
+    // MongoDB forbids $near inside countDocuments(); count valid GeoJSON docs instead.
+    countQuery.location = { $exists: true };
+  }
+  const total = await DiscoveryRestaurant.countDocuments(countQuery);
 
   return { results, total, page: parseInt(page), pages: Math.ceil(total / parseInt(limit)) };
 };

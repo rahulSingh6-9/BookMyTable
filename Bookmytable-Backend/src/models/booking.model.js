@@ -75,6 +75,27 @@ const bookingSchema = new mongoose.Schema(
       }
     ],
 
+    // 🍽️ OPTIONAL PRE-SELECTED MENU ITEMS (Authoritatively validated & priced server-side)
+    menuItems: [
+      {
+        menuItemId: { type: mongoose.Schema.Types.ObjectId, ref: "MenuItem" },
+        name: { type: String, required: true },
+        price: { type: Number, required: true, min: 0 },
+        quantity: { type: Number, required: true, min: 1 },
+        foodType: { type: String },
+        subtotal: { type: Number, required: true, min: 0 },
+      }
+    ],
+
+    // 🔑 OPTIONAL IDEMPOTENCY KEY (Prevents duplicate hold/order creation on double-click or retry)
+    idempotencyKey: {
+      type: String,
+      trim: true,
+      maxlength: 128,
+      sparse: true,
+      index: true,
+    },
+
     // 💰 FINANCIAL DATA
     tablePrice: {
       type: Number,

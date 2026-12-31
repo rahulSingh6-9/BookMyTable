@@ -8,6 +8,7 @@ import TableLock from "../../models/tableLock.model.js";
 import RestaurantBranch from "../../models/restaurant.model.js";
 import RestaurantSettings from "../../models/restaurantSettings.model.js";
 import Table from "../../models/table.model.js";
+import MenuItem from "../../models/menuItem.model.js";
 import User from "../../models/user.model.js";
 import DiscoveryRestaurant from "../../models/discovery.model.js";
 import BranchMembership from "../../models/branchmemberships.model.js";
@@ -21,6 +22,7 @@ import {
 import { notificationService } from "../notification/notification.service.js";
 import { checkReservationLimits, incrementReservationUsage } from "../subscriptions/subscription.service.js";
 import { hasPermission } from "../../utils/rbac/hasPermission.js";
+import { trackBookingCancel } from "../interaction/interaction.service.js";
 
 const PLATFORM_ADMIN_ROLES = ["admin", "super_admin", "SUPER_ADMIN", "PLATFORM_ADMIN"];
 
@@ -183,8 +185,29 @@ const createRazorpayOrderDirect = async ({ amountInPaise, currency = "INR", rece
  * - Emit real-time table availability changed
  */
 export const initiateBookingHold = async (userId, data) => {
-  let { restaurantId, tableId, tables, slot, date, guests, specialRequests, cartItems, paymentMethod = "upi" } = data;
+  let {
+    restaurantId,
+    tableId,
+    tables,
+    slot,
+    date,
+    guests,
+    specialRequests,
+    cartItems,
+    menuItems,
+    paymentMethod = "upi",
+    idempotencyKey,
+  } = data;
   const time = slot || data.time;
+  const rawMenuItems = Array.isArray(cartItems) && cartItems.length > 0
+    ? cartItems
+    : Array.isArray(menuItems) && menuItems.length > 0
+    ? menuItems
+    : [];
+  const cleanIdempotencyKey =
+    typeof idempotencyKey === "string" && idempotencyKey.trim().length > 0
+      ? idempotencyKey.trim().slice(0, 128)
+      : null;
 
   // 1. Authoritative User & Phone Verification Check
   const user = await User.findById(userId).lean();
@@ -214,6 +237,53 @@ export const initiateBookingHold = async (userId, data) => {
     const err = new Error("Missing required booking details (tables, time, date, guests)");
     err.statusCode = 400;
     throw err;
+  }
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) {
+    const err = new Error("Invalid booking date format. Expected YYYY-MM-DD.");
+    err.code = "INVALID_DATE";
+    err.statusCode = 400;
+    throw err;
+  }
+  if (!/^\d{2}:\d{2}$/.test(String(time))) {
+    const err = new Error("Invalid booking time format. Expected HH:MM.");
+    err.code = "INVALID_TIME";
+    err.statusCode = 400;
+    throw err;
+  }
+  const guestCount = Number(guests);
+  if (!Number.isInteger(guestCount) || guestCount < 1 || guestCount > 100) {
+    const err = new Error("Guest count must be a whole number between 1 and 100.");
+    err.code = "INVALID_GUEST_COUNT";
+    err.statusCode = 400;
+    throw err;
+  }
+
+  // Idempotency: return existing active hold if same user retries with the same key
+  if (cleanIdempotencyKey) {
+    const existingHold = await Booking.findOne({
+      userId,
+      idempotencyKey: cleanIdempotencyKey,
+      status: "payment_pending",
+      holdExpiresAt: { $gt: new Date() },
+    }).lean();
+    if (existingHold && existingHold.razorpayOrderId) {
+      return {
+        bookingId: existingHold._id,
+        orderId: existingHold.razorpayOrderId,
+        amount: Math.max(100, Math.round(existingHold.grandTotal * 100)),
+        amountDisplay: existingHold.grandTotal,
+        currency: existingHold.currency || "INR",
+        keyId: env.RAZORPAY_KEY_ID,
+        holdExpiresAt: existingHold.holdExpiresAt,
+        reusedHold: true,
+        menuItems: existingHold.menuItems || [],
+        tablePrice: existingHold.tablePrice,
+        foodTotal: existingHold.foodTotal,
+        tax: existingHold.tax,
+        grandTotal: existingHold.grandTotal,
+      };
+    }
   }
 
   // 3. Load Branch & Settings (Supports Branch _id, DiscoveryRestaurant _id, or slug)
@@ -296,9 +366,16 @@ export const initiateBookingHold = async (userId, data) => {
 
   for (const t of selectedTables) {
     const tid = t.tableId || t.id || t._id;
-    const tableRecord = await Table.findOne({ _id: tid, branch: restaurantId, isActive: true }).lean();
+    const tableRecord = await Table.findOne({
+      _id: tid,
+      branch: restaurantId,
+      isActive: true,
+      isDeleted: { $ne: true },
+      status: { $nin: ["inactive", "maintenance"] },
+    }).lean();
     if (!tableRecord) {
       const err = new Error(`Selected table ${t.tableName || tid} not found in restaurant`);
+      err.code = "TABLE_UNAVAILABLE";
       err.statusCode = 400;
       throw err;
     }
@@ -311,20 +388,102 @@ export const initiateBookingHold = async (userId, data) => {
       tableName: tableRecord.tableCode || tableRecord.name,
       tableType: tableRecord.type || "indoor_dining",
       tablePrice: tableRecord.resolvedPrice || tableRecord.price || 0,
+      capacity: tableRecord.capacity,
       sectionLabel: tableRecord.sectionLabel || "Main Area",
       floorLabel: tableRecord.floorLabel || "Main Floor",
     });
   }
 
-  if (totalCapacity < Number(guests)) {
-    const err = new Error(`Total selected table capacity (${totalCapacity}) is too small for party size (${guests})`);
+  if (totalCapacity < guestCount) {
+    const err = new Error(`Total selected table capacity (${totalCapacity}) is too small for party size (${guestCount})`);
+    err.code = "INSUFFICIENT_CAPACITY";
     err.statusCode = 400;
     throw err;
   }
 
+  // 4b. Authoritative Menu Item Validation & Pricing (Never trust client/LLM prices)
+  const verifiedMenuItems = [];
+  for (const item of rawMenuItems) {
+    const itemId = item?.menuItemId || item?.item_id || item?._id || item?.id;
+    const quantity = Number(item?.quantity ?? 1);
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 50) {
+      const err = new Error(`Invalid quantity for menu item "${item?.name || itemId || "item"}".`);
+      err.code = "INVALID_MENU_QUANTITY";
+      err.statusCode = 400;
+      throw err;
+    }
+
+    if (itemId && mongoose.Types.ObjectId.isValid(String(itemId))) {
+      const dbItem = await MenuItem.findOne({
+        _id: itemId,
+        branch: restaurantId,
+        isActive: { $ne: false },
+      }).lean();
+
+      if (!dbItem) {
+        const err = new Error(`Menu item "${item?.name || itemId}" does not belong to this restaurant or is inactive.`);
+        err.code = "MENU_ITEM_NOT_FOUND";
+        err.statusCode = 400;
+        throw err;
+      }
+      if (dbItem.isAvailable === false) {
+        const err = new Error(`Menu item "${dbItem.name}" is currently unavailable.`);
+        err.code = "MENU_ITEM_UNAVAILABLE";
+        err.statusCode = 400;
+        throw err;
+      }
+
+      const unitPrice =
+        typeof dbItem.discountedPrice === "number" && dbItem.discountedPrice > 0 && dbItem.discountedPrice < dbItem.price
+          ? dbItem.discountedPrice
+          : Number(dbItem.price || 0);
+
+      verifiedMenuItems.push({
+        menuItemId: dbItem._id,
+        name: dbItem.name,
+        price: unitPrice,
+        quantity,
+        foodType: dbItem.foodType || undefined,
+        subtotal: Math.round(unitPrice * quantity * 100) / 100,
+      });
+    } else if (item?.name) {
+      // Fallback lookup by exact item name within this branch
+      const dbItem = await MenuItem.findOne({
+        branch: restaurantId,
+        name: { $regex: `^${String(item.name).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, $options: "i" },
+        isActive: { $ne: false },
+      }).lean();
+      if (!dbItem) {
+        const err = new Error(`Menu item "${item.name}" was not found for this restaurant.`);
+        err.code = "MENU_ITEM_NOT_FOUND";
+        err.statusCode = 400;
+        throw err;
+      }
+      if (dbItem.isAvailable === false) {
+        const err = new Error(`Menu item "${dbItem.name}" is currently unavailable.`);
+        err.code = "MENU_ITEM_UNAVAILABLE";
+        err.statusCode = 400;
+        throw err;
+      }
+      const unitPrice =
+        typeof dbItem.discountedPrice === "number" && dbItem.discountedPrice > 0 && dbItem.discountedPrice < dbItem.price
+          ? dbItem.discountedPrice
+          : Number(dbItem.price || 0);
+
+      verifiedMenuItems.push({
+        menuItemId: dbItem._id,
+        name: dbItem.name,
+        price: unitPrice,
+        quantity,
+        foodType: dbItem.foodType || undefined,
+        subtotal: Math.round(unitPrice * quantity * 100) / 100,
+      });
+    }
+  }
+
   // Backend authoritative financial calculations (Paise math)
   const tablePriceTotal = verifiedTables.reduce((sum, t) => sum + (t.tablePrice || 0), 0);
-  const foodTotal = (cartItems || []).reduce((sum, item) => sum + (Number(item.price || 0) * Number(item.quantity || 1)), 0);
+  const foodTotal = Math.round(verifiedMenuItems.reduce((sum, item) => sum + item.subtotal, 0) * 100) / 100;
   const tax = Math.round((foodTotal + tablePriceTotal) * 0.05 * 100) / 100;
   const grandTotal = Math.round((foodTotal + tablePriceTotal + tax) * 100) / 100;
   // Razorpay requires amount in paise. Minimum Razorpay payment is ₹1 (100 paise) if paying online.
@@ -412,9 +571,11 @@ export const initiateBookingHold = async (userId, data) => {
       tableName: verifiedTables[0]?.tableName,
       date,
       time,
-      guests: Number(guests),
+      guests: guestCount,
       specialRequests: specialRequests || "",
       status: "payment_pending",
+      menuItems: verifiedMenuItems,
+      idempotencyKey: cleanIdempotencyKey || undefined,
       tablePrice: tablePriceTotal,
       foodTotal,
       tax,
@@ -539,6 +700,11 @@ export const initiateBookingHold = async (userId, data) => {
     currency: rzpOrder.currency || "INR",
     keyId: env.RAZORPAY_KEY_ID,
     holdExpiresAt,
+    tablePrice: tablePriceTotal,
+    foodTotal,
+    tax,
+    grandTotal,
+    menuItems: verifiedMenuItems,
   };
 };
 
@@ -663,6 +829,8 @@ export const cancelBookingService = async (bookingId, userId, reason = "") => {
   }
 
   if (booking.status === "cancelled") {
+    // Idempotent analytics (no-op if already recorded)
+    await trackBookingCancel({ booking, cancelledBy: "customer" });
     return { success: true, message: "Booking is already cancelled", booking };
   }
 
@@ -708,6 +876,9 @@ export const cancelBookingService = async (bookingId, userId, reason = "") => {
     date: booking.date,
     time: booking.time,
   });
+
+  // Fire-and-forget analytics event (never throws, never blocks cancellation)
+  await trackBookingCancel({ booking, cancelledBy: "customer" });
 
   return {
     success: true,
@@ -811,6 +982,10 @@ export const updateBookingStatusService = async (bookingId, status, actor = {}) 
       date: booking.date,
       time: booking.time,
     });
+    // Fire-and-forget analytics event (idempotent via dedupe_key)
+    if (previousStatus !== "cancelled") {
+      await trackBookingCancel({ booking, cancelledBy: "staff" });
+    }
   } else if (status !== previousStatus) {
     emitBookingConfirmed({
       restaurantId: booking.restaurantId,

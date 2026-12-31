@@ -14,7 +14,7 @@ if (!process.env.VERCEL) {
 }
 
 import app from "./src/app.js";
-import { env } from "./src/config/env.js";
+import { env, getRazorpayConfigStatus } from "./src/config/env.js";
 import { connectDB, disconnectDB } from "./src/config/db.js";
 import { initSocket, shutdownSocket } from "./src/config/socket.js";
 import redis from "./src/config/redis.js";
@@ -58,6 +58,15 @@ export async function startServer() {
     console.log(`🔗 API Base:    http://localhost:${PORT}/api`);
     console.log(`🩺 Health:      http://localhost:${PORT}/health`);
     console.log(`⚡ Event Bus:   In-Process Modular Architecture (Zero Kafka)`);
+    const rzpStatus = getRazorpayConfigStatus();
+    console.log(
+      `💳 Razorpay:    configured=${rzpStatus.configured} (keyId=${rzpStatus.hasKeyId}, keySecret=${rzpStatus.hasKeySecret}, webhookSecret=${rzpStatus.hasDedicatedWebhookSecret}, mode=${rzpStatus.mode})`
+    );
+    if (!rzpStatus.configured) {
+      console.warn(
+        `⚠️  Razorpay credentials missing in environment. Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in Bookmytable-Backend/.env and recreate the container.`
+      );
+    }
     console.log(`===============================================`);
 
     // 3. Graceful Shutdown

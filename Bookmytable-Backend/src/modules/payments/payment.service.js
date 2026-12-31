@@ -14,6 +14,7 @@ import {
 } from "../../config/socket.js";
 import { notificationService } from "../notification/notification.service.js";
 import { incrementReservationUsage } from "../subscriptions/subscription.service.js";
+import { trackBookingComplete } from "../interaction/interaction.service.js";
 
 /**
  * Timing-safe string comparison to prevent timing attacks
@@ -228,6 +229,8 @@ export const reconcilePayment = async ({
       webhookEventRecord.processedAt = new Date();
       await webhookEventRecord.save();
     }
+    // Fire-and-forget analytics (dedupe_key keeps repeats at-most-once)
+    await trackBookingComplete({ booking });
     return {
       success: true,
       alreadyConfirmed: true,
@@ -461,6 +464,9 @@ export const reconcilePayment = async ({
     }
     await payment.save();
   }
+
+  // 9b. Fire-and-forget analytics event for a successfully confirmed booking
+  await trackBookingComplete({ booking });
 
   // 10. Convert TableLocks to 'converted'
   await TableLock.updateMany({ booking: booking._id }, { status: "converted" });

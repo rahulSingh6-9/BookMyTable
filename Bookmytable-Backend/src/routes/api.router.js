@@ -25,6 +25,7 @@ import aiRoutes from "../modules/ai/routes/ai.routes.js";
 import paymentRoutes from "../modules/payments/payment.routes.js";
 import adminRoutes from "../modules/admin/index.routes.js";
 import reviewRoutes from "../modules/review/review.routes.js";
+import interactionRoutes from "../modules/interaction/interaction.routes.js";
 import appUpdateRoutes from "../modules/app-update/appUpdate.routes.js";
 
 // Specific public controllers
@@ -73,6 +74,7 @@ router.use("/booking", bookingRoutes);
 router.use("/bookings", bookingRoutes);
 router.use("/payments", paymentRoutes);
 router.use("/reviews", reviewRoutes);
+router.use("/interactions", interactionRoutes);
 router.use("/restaurants/subscriptions", subscriptionRoutes);
 router.use("/subscriptions", subscriptionRoutes);
 router.use("/restaurants", restaurantRoutes);
