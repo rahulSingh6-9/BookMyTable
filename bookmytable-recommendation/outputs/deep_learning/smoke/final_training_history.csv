@@ -1,0 +1,2 @@
+Config_ID,Epoch,Train_Loss,Training_Rows,Positives,Negatives
+SMOKE,1,0.688445790256629,1185,237,948

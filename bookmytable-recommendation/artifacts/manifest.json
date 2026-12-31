@@ -1,0 +1,290 @@
+{
+  "generated_utc": "2026-12-26T04:10:24.693716+00:00",
+  "phase": "phase-1-architecture-restructure",
+  "policy": "Reference manifest only. Protected assets stay in their original location and are hash-verified; nothing was moved, retrained or re-embedded.",
+  "pipeline": {
+    "entrypoint": "app.recommendation.pipeline.RecommendationPipeline",
+    "stages": [
+      "candidate_generation",
+      "knowledge_retrieval",
+      "ncf_adapter_scoring",
+      "deterministic_ranking"
+    ],
+    "chatbot_tools": "app.conversational_ai.tools.chatbot_tools.ChatbotTools",
+    "primary_agent": "app.conversational_ai.agents.build_primary_agent"
+  },
+  "components": {
+    "preference": {
+      "runtime": [
+        "app/recommendation/schemas.py",
+        "app/recommendation/preferences.py",
+        "app/recommendation/feature_assembly.py",
+        "app/recommendation/business_rules.py"
+      ],
+      "legacy_sources": [
+        "ml/preprocessing/clean_data.py",
+        "ml/preprocessing/prepare_interactions.py",
+        "ml/features/build_features.py"
+      ],
+      "data": [
+        "datasets/processed/users.csv",
+        "datasets/processed/restaurants.csv",
+        "datasets/processed/restaurant_features.csv"
+      ]
+    },
+    "collaborative": {
+      "runtime": [
+        "app/recommendation/candidate_generation.py",
+        "app/recommendation/candidate_merger.py",
+        "app/recommendation/feature_assembly.py",
+        "app/recommendation/pipeline.py"
+      ],
+      "legacy_sources": [
+        "ml/models/content_based.py",
+        "ml/models/user_based_cf.py",
+        "ml/models/item_based_cf.py",
+        "ml/models/matrix_factorization.py",
+        "ml/models/hybrid_recommendation.py",
+        "ml/models/advanced_ranking.py",
+        "ml/features/build_interaction_matrix.py",
+        "ml/evaluation/compare_cf_models.py",
+        "ml/evaluation/evaluate_model.py",
+        "ml/evaluation/hybrid_evaluation.py",
+        "ml/evaluation/split_data.py",
+        "ml/evaluation/baseline.py"
+      ],
+      "data": [
+        "datasets/processed/user_item_matrix.csv",
+        "datasets/processed/cf_model_comparison.csv",
+        "datasets/processed/hybrid_evaluation.csv"
+      ]
+    },
+    "two_tower": {
+      "runtime": [
+        "app/recommendation/models/ncf_adapter.py"
+      ],
+      "legacy_sources": [
+        "ml/deep_learning/config.py",
+        "ml/deep_learning/dataset.py",
+        "ml/deep_learning/negative_sampling.py",
+        "ml/deep_learning/ncf_model.py",
+        "ml/deep_learning/train_ncf.py",
+        "ml/deep_learning/evaluate_ncf.py",
+        "ml/deep_learning/inference.py",
+        "ml/deep_learning/e1_experiment.py"
+      ],
+      "artifacts": [
+        "models/deep_learning/ncf_best.pt",
+        "models/deep_learning/ncf_best_metadata.json",
+        "models/deep_learning/ncf_validation_best.pt",
+        "models/deep_learning/ncf_validation_best_metadata.json",
+        "models/phase_6_1/e1/e1_selected.pt",
+        "models/phase_6_1/e1/e1_selected_metadata.json"
+      ],
+      "evaluation_outputs": [
+        "outputs/phase_6_1/e1/selection.json",
+        "outputs/phase_6_1/e1/test_results.csv",
+        "outputs/phase_6_1/e1/validation_results.csv",
+        "outputs/phase_6_1/e1/E1_EXPERIMENT_REPORT.md"
+      ]
+    },
+    "context": {
+      "runtime": [
+        "app/conversational_ai/state.py",
+        "app/conversational_ai/graph.py",
+        "app/conversational_ai/nodes.py",
+        "app/conversational_ai/agents.py",
+        "app/conversational_ai/tools/chatbot_tools.py",
+        "app/conversational_ai/runtime.py",
+        "app/retrieval/rag_adapter.py",
+        "app/integrations/bmt_backend.py",
+        "app/recommendation/pipeline.py"
+      ],
+      "legacy_sources": [
+        "ml/features/build_ranking_features.py"
+      ],
+      "data": [
+        "datasets/processed/interactions.csv",
+        "datasets/processed/weighted_interactions.csv",
+        "datasets/processed/restaurant_ranking_features.csv"
+      ]
+    },
+    "ranking": {
+      "runtime": [
+        "app/recommendation/ranking.py",
+        "app/recommendation/feature_assembly.py",
+        "app/recommendation/business_rules.py",
+        "app/recommendation/candidate_merger.py",
+        "app/recommendation/evaluation.py"
+      ],
+      "legacy_sources": [
+        "ml/evaluation/ranking_utils.py",
+        "ml/evaluation/optimize_ranking_weights.py",
+        "ml/evaluation/evaluate_ranking_models.py",
+        "ml/models/advanced_ranking.py"
+      ],
+      "data": [
+        "datasets/processed/ranking_optimization_grid.csv",
+        "datasets/processed/ranking_optimization_results.csv",
+        "datasets/processed/ranking_model_evaluation.csv"
+      ],
+      "reports": [
+        "ml/evaluation/PHASE_5_EVALUATION_REPORT.md",
+        "ml/evaluation/PHASE_6_1_AUDIT_AND_IMPROVEMENT_PLAN.md"
+      ]
+    }
+  },
+  "protected_artifacts": {
+    "models/deep_learning/ncf_best.pt": {
+      "sha256": "200f23ee2140b3cf7d77a0871e588a921ff7de9ebc394c2c7e5ebe5d082a9b48",
+      "size_bytes": 28053
+    },
+    "models/deep_learning/ncf_best_metadata.json": {
+      "sha256": "f390858cf2e8613b1f597b0670354c8448e811c7058f8fee18f9eccf866580fb",
+      "size_bytes": 1392
+    },
+    "models/deep_learning/ncf_validation_best.pt": {
+      "sha256": "59373d7746349f262f58a0d77a9f5752a71ab3b3b18ccc776d834c4e35ba6a4d",
+      "size_bytes": 28165
+    },
+    "models/deep_learning/ncf_validation_best_metadata.json": {
+      "sha256": "cd1e63e64393ff475e1ba8df1c87c9417c27a4c9abb4812a1518b80bbce63fa7",
+      "size_bytes": 1338
+    },
+    "outputs/deep_learning/evaluation_results.csv": {
+      "sha256": "f24ff3ba2bcae82800cf118bf2dc71890deecd77f0d16f3488f731bdcb229bb7",
+      "size_bytes": 956
+    },
+    "outputs/deep_learning/hyperparameter_search.csv": {
+      "sha256": "b7d9ad186af994bbea031e73d779f8a04e96705c1837e3e56e440c9a1e77cc3b",
+      "size_bytes": 1304
+    },
+    "outputs/deep_learning/paired_comparisons.csv": {
+      "sha256": "d22919e129f49a83fa0c74acfa9242dc20bd335e10a71def2cfd8671629ea60b",
+      "size_bytes": 993
+    },
+    "outputs/deep_learning/per_user_recommendations.csv": {
+      "sha256": "c4575c827909fde905f20ff4ed5dcfef1d852af9e2f2f805a58738e5476b86d8",
+      "size_bytes": 24214
+    },
+    "outputs/deep_learning/training_history.csv": {
+      "sha256": "e18d9b86004b3a3beb6a959e39cb8106b6bbeeacecec5eefd468676b3627043e",
+      "size_bytes": 15133
+    },
+    "outputs/deep_learning/final_training_history.csv": {
+      "sha256": "4dd747943ffb6ab8785ac0815c58a9176d635078cbd0a678aec00e500b0de8f7",
+      "size_bytes": 416
+    },
+    "datasets/processed/train_interactions.csv": {
+      "sha256": "923f957acf68bc257584348977dca9b7d0468fdb4dfebd81e5de695deadf1dca",
+      "size_bytes": 7939
+    },
+    "datasets/processed/test_interactions.csv": {
+      "sha256": "fd18ce83aa1e39046ca89befec7438ff8b6e4a5db5c2ec50e9a1d06cd4cf2339",
+      "size_bytes": 2692
+    },
+    "datasets/processed/ranking_model_evaluation.csv": {
+      "sha256": "cc003bf0b14c127a33bbf191a6dba2d9ff8f0026e8dbf091d407f5696e2844ce",
+      "size_bytes": 782
+    },
+    "datasets/processed/restaurant_ranking_features.csv": {
+      "sha256": "0c41db8793c409e5faad275c41864d08c6faace4c21dd71ef793b2d459404169",
+      "size_bytes": 7314
+    },
+    "datasets/processed/users.csv": {
+      "sha256": "eef2334927bfbeade623770de1092e75a2ae2d2956fefc6ab21e6df3515c69cd",
+      "size_bytes": 3002
+    },
+    "datasets/processed/restaurants.csv": {
+      "sha256": "3f55a20934dfce0869ad6143f4a12f8ea56156dba58d1634022ed85db841efbf",
+      "size_bytes": 2468
+    },
+    "ml/deep_learning/train_ncf.py": {
+      "sha256": "6311535485204f53ecd97833ad4b5e7baf127d5a1e39941367c735dd6387317c",
+      "size_bytes": 30222
+    },
+    "ml/deep_learning/evaluate_ncf.py": {
+      "sha256": "2f12d18517fbed78fd03c6ea0e46c749b529f2f752a3b3b879a1a12b5cfa187e",
+      "size_bytes": 26740
+    },
+    "ml/deep_learning/config.py": {
+      "sha256": "ea154735ba60fc2679180734fea5d51afdcf1ac51238f037f67ab7b298fc5527",
+      "size_bytes": 6181
+    },
+    "ml/deep_learning/dataset.py": {
+      "sha256": "810e357e20afa42335aea406d10cd8290b165de138156ab992685ac08c1e4b5a",
+      "size_bytes": 11101
+    },
+    "ml/deep_learning/negative_sampling.py": {
+      "sha256": "fc10ed4957b434ec112cbe517ff53e7649d338fea12296d4a1b09430e02e85b6",
+      "size_bytes": 7094
+    },
+    "ml/deep_learning/ncf_model.py": {
+      "sha256": "8962f8006ea5861257d3afb3125dffa4396efe5f62d424b3685a6e575fac691c",
+      "size_bytes": 7164
+    },
+    "ml/deep_learning/inference.py": {
+      "sha256": "d9f4cf434edeac8ccc6c8ec857d5193bb659156dc9bc821795ea9825767c206e",
+      "size_bytes": 11759
+    },
+    "ml/evaluation/ranking_utils.py": {
+      "sha256": "a7463dd66bf1fe387e724e98d307bf409c59cbec7f0abaa2a635ede9fc683f6e",
+      "size_bytes": 19868
+    },
+    "ml/evaluation/PHASE_5_EVALUATION_REPORT.md": {
+      "sha256": "db69cafa31f542dbb171258c1574a6854c7e776621c83514426a5a4f472cb9d7",
+      "size_bytes": 29142
+    },
+    "ml/evaluation/PHASE_6_1_AUDIT_AND_IMPROVEMENT_PLAN.md": {
+      "sha256": "b30b6741344571a18768bed1dfbe33dfa8c11890a3ddc7d18d893af7fbb9da46",
+      "size_bytes": 42570
+    }
+  },
+  "legacy_to_canonical": {
+    "ai.config": "app.core.config",
+    "ai.errors": "app.core.exceptions",
+    "ai.text_utils": "app.core.text",
+    "ai.availability_client": "app.integrations.bmt_backend",
+    "ai.repository": "app.data.repositories.restaurant_repository",
+    "ai.conversation_store": "app.conversational_ai.memory.conversation_store",
+    "ai.gemini_client": "app.conversational_ai.llm.gemini_client",
+    "ai.schemas": "app.conversational_ai.schemas",
+    "ai.preferences": "app.recommendation.preferences",
+    "ai.evaluation": "app.recommendation.evaluation",
+    "ai.ranking": "app.recommendation.ranking",
+    "ai.ml_adapter": "app.recommendation.models.ncf_adapter",
+    "ai.vector_adapter": "app.retrieval.rag_adapter",
+    "ai.graph": "app.conversational_ai.graph",
+    "ai.tools": "app.conversational_ai.tools",
+    "ai.runtime": "app.conversational_ai.runtime",
+    "ai.router": "app.api.v1.ai_chat",
+    "ai.streaming": "app.conversational_ai.streaming",
+    "ai.rate_limit": "app.conversational_ai.rate_limit",
+    "vector.constants": "app.retrieval.constants",
+    "vector.embedding": "app.retrieval.embeddings",
+    "vector.chunks": "app.retrieval.document_processing",
+    "vector.vector_store": "app.retrieval.vector_store",
+    "vector.search": "app.retrieval.retriever",
+    "vector.checkpoint": "app.retrieval.checkpoint",
+    "vector.atlas_index": "app.retrieval.atlas_index",
+    "vector.indexer": "app.retrieval.indexer",
+    "vector.status_service": "app.retrieval.status_service",
+    "vector.change_stream": "app.retrieval.change_stream",
+    "vector.cli": "app.retrieval.cli",
+    "vector.source_repository": "app.data.repositories.source_repository",
+    "app.config": "app.core.config",
+    "app.schemas": "app.retrieval.schemas",
+    "app.db": "app.core.database"
+  },
+  "vector_contract": {
+    "source_db": "bookmytable",
+    "vector_db": "BMT_Vector",
+    "collection": "knowledge_chunks",
+    "embedding_model": "intfloat/multilingual-e5-small",
+    "dimensions": 384,
+    "query_prefix": "query: ",
+    "passage_prefix": "passage: ",
+    "reembedded": false,
+    "reindexed": false
+  }
+}

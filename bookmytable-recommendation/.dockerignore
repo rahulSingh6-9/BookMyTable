@@ -1,0 +1,22 @@
+# Local virtualenv and caches (never part of the image)
+venv/
+.pytest_cache/
+**/__pycache__/
+*.py[cod]
+*.log
+
+# Secrets: runtime env is injected by Docker Compose env_file, never baked in
+.env
+.env.*
+!.env.example
+
+# Tests and VCS metadata are not needed to serve the API
+tests/
+.git/
+.gitignore
+
+# Editor / OS noise
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

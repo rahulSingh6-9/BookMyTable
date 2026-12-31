@@ -1,0 +1,30 @@
+Stage,Model,Configuration,Content_Weight,CF_Weight,Hybrid_Weight,Popularity_Weight,Rating_Weight,Recency_Weight,Cuisine_Context_Weight,Evaluated_Users,Precision@5,Recall@5,HitRate@5,NDCG@5,Selected,Adopted,Notes
+validation,Hybrid,baseline,0.4,0.6,0.5,0.2,0.2,0.1,0.1,13,0.03076923076923077,0.15384615384615385,0.15384615384615385,0.09706611593407038,False,True,Baseline validation configuration
+validation,Advanced,baseline,0.4,0.6,0.5,0.2,0.2,0.1,0.1,13,0.03076923076923077,0.15384615384615385,0.15384615384615385,0.08166202397268083,False,True,Baseline validation configuration
+validation,Contextual,baseline,0.4,0.6,0.5,0.2,0.2,0.1,0.1,13,0.03076923076923077,0.15384615384615385,0.15384615384615385,0.0782909662158461,False,True,Baseline validation configuration
+validation,Advanced,ablation: Popularity only,0.4,0.6,0.0,1.0,0.0,0.0,0.1,13,0.06153846153846154,0.3076923076923077,0.3076923076923077,0.2037471011059582,False,False,Feature ablation on validation data
+validation,Advanced,ablation: Rating only,0.4,0.6,0.0,0.0,1.0,0.0,0.1,13,0.0,0.0,0.0,0.0,False,False,Feature ablation on validation data
+validation,Advanced,ablation: Recency only,0.4,0.6,0.0,0.0,0.0,1.0,0.1,13,0.015384615384615385,0.07692307692307693,0.07692307692307693,0.038461538461538464,False,False,Feature ablation on validation data
+validation,Advanced,ablation: Hybrid only,0.4,0.6,1.0,0.0,0.0,0.0,0.1,13,0.03076923076923077,0.15384615384615385,0.15384615384615385,0.09706611593407038,False,False,Feature ablation on validation data
+validation,Advanced,ablation: Hybrid + Popularity,0.4,0.6,0.8,0.2,0.0,0.0,0.1,13,0.015384615384615385,0.07692307692307693,0.07692307692307693,0.04853305796703519,False,False,Feature ablation on validation data
+validation,Advanced,ablation: Hybrid + Rating,0.4,0.6,0.8,0.0,0.2,0.0,0.1,13,0.03076923076923077,0.15384615384615385,0.15384615384615385,0.09706611593407038,False,False,Feature ablation on validation data
+validation,Advanced,ablation: Hybrid + Recency,0.4,0.6,0.9,0.0,0.0,0.1,0.1,13,0.015384615384615385,0.07692307692307693,0.07692307692307693,0.04853305796703519,False,False,Feature ablation on validation data
+validation,Advanced,ablation: Full baseline,0.4,0.6,0.5,0.2,0.2,0.1,0.1,13,0.03076923076923077,0.15384615384615385,0.15384615384615385,0.08166202397268083,False,False,Feature ablation on validation data
+validation,Contextual,ablation: Contextual baseline,0.4,0.6,0.5,0.2,0.2,0.1,0.1,13,0.03076923076923077,0.15384615384615385,0.15384615384615385,0.0782909662158461,False,False,Feature ablation on validation data
+validation,Advanced,grid_rank_1,0.6,0.4,0.4,0.3,0.0,0.3,0.0,13,0.04615384615384616,0.23076923076923078,0.23076923076923078,0.18697511985179946,False,False,Top validation grid configuration
+validation,Advanced,grid_rank_2,0.7,0.3,0.4,0.3,0.0,0.3,0.0,13,0.04615384615384616,0.23076923076923078,0.23076923076923078,0.18697511985179946,False,False,Top validation grid configuration
+validation,Advanced,grid_rank_3,0.4,0.6,0.4,0.3,0.1,0.2,0.0,13,0.04615384615384616,0.23076923076923078,0.23076923076923078,0.16391767335165058,False,False,Top validation grid configuration
+validation,Advanced,grid_rank_4,0.5,0.5,0.4,0.3,0.1,0.2,0.0,13,0.04615384615384616,0.23076923076923078,0.23076923076923078,0.16391767335165058,False,False,Top validation grid configuration
+validation,Advanced,grid_rank_5,0.4,0.6,0.4,0.3,0.0,0.3,0.0,13,0.04615384615384616,0.23076923076923078,0.23076923076923078,0.16391767335165058,False,False,Top validation grid configuration
+validation,Advanced,grid_rank_6,0.5,0.5,0.4,0.3,0.0,0.3,0.0,13,0.04615384615384616,0.23076923076923078,0.23076923076923078,0.16391767335165058,False,False,Top validation grid configuration
+validation,Advanced,grid_rank_7,0.6,0.4,0.4,0.3,0.1,0.2,0.0,13,0.04615384615384616,0.23076923076923078,0.23076923076923078,0.15521404313892304,False,False,Top validation grid configuration
+validation,Advanced,grid_rank_8,0.3,0.7,0.4,0.3,0.0,0.3,0.0,13,0.04615384615384616,0.23076923076923078,0.23076923076923078,0.15384615384615385,False,False,Top validation grid configuration
+validation,Advanced,grid_rank_9,0.7,0.3,0.4,0.3,0.1,0.2,0.0,13,0.03076923076923077,0.15384615384615385,0.15384615384615385,0.15384615384615385,False,False,Top validation grid configuration
+validation,Advanced,grid_rank_10,0.3,0.7,0.4,0.3,0.1,0.2,0.0,13,0.04615384615384616,0.23076923076923078,0.23076923076923078,0.148513581390261,False,False,Top validation grid configuration
+validation,Advanced,validation_selected,0.6,0.4,0.4,0.3,0.0,0.3,0.1,13,0.04615384615384616,0.23076923076923078,0.23076923076923078,0.18697511985179946,True,False,"Selected by validation NDCG@5; paired bootstrap CI [0.0000, 0.2674]"
+validation,Contextual,validation_selected,0.6,0.4,0.4,0.3,0.0,0.3,0.1,13,0.04615384615384616,0.23076923076923078,0.23076923076923078,0.18697511985179946,True,False,"Cuisine-context weight selected on validation; paired bootstrap CI [0.0000, 0.2674]"
+test,Hybrid,baseline,0.4,0.6,0.5,0.2,0.2,0.1,0.1,17,0.023529411764705882,0.11764705882352941,0.11764705882352941,0.06244743009675592,False,True,Baseline test configuration
+test,Advanced,baseline,0.4,0.6,0.5,0.2,0.2,0.1,0.1,17,0.023529411764705882,0.11764705882352941,0.11764705882352941,0.0455120949687696,False,True,Baseline test configuration
+test,Contextual,baseline,0.4,0.6,0.5,0.2,0.2,0.1,0.1,17,0.011764705882352941,0.058823529411764705,0.058823529411764705,0.0227560474843848,False,True,Baseline test configuration
+test,Advanced,validation_selected,0.6,0.4,0.4,0.3,0.0,0.3,0.1,17,0.0,0.0,0.0,0.0,True,False,Post-selection test check; not used for grid search
+test,Contextual,validation_selected,0.6,0.4,0.4,0.3,0.0,0.3,0.1,17,0.0,0.0,0.0,0.0,True,False,Post-selection test check; not used for grid search

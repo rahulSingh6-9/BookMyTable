@@ -1,0 +1,51 @@
+restaurant_id,name,city,cuisine,avg_cost_for_two,rating,is_active
+R001,Spice Garden,Jodhpur,Continental,700,4.7,False
+R002,Italian Cafe,Udaipur,Continental,1200,4.1,False
+R003,Dragon House,Delhi,Continental,300,3.7,False
+R004,Food Palace,Jaipur,South Indian,300,3.7,True
+R005,Pizza Corner,Udaipur,Cafe,1500,4.9,True
+R006,Noodle Hub,Delhi,Mexican,700,3.6,True
+R007,Royal Thali,Delhi,Mexican,800,4.1,False
+R008,Urban Tadka,Udaipur,Continental,400,4.5,True
+R009,The Pasta Room,Udaipur,Cafe,800,4.1,True
+R010,Wok Express,Jaipur,Mexican,900,4.4,True
+R011,Green Leaf,Jaipur,South Indian,900,4.3,True
+R012,Curry Junction,Udaipur,Mexican,900,4.6,True
+R013,Cafe Mocha,Udaipur,Mughlai,1000,4.1,True
+R014,Tandoori Nights,Jodhpur,Chinese,400,3.9,True
+R015,Sushi Point,Delhi,Continental,400,4.6,True
+R016,Desi Zaika,Udaipur,Mexican,600,3.7,True
+R017,Olive Bistro,Jodhpur,Italian,1000,4.1,True
+R018,Chopstick House,Jaipur,Cafe,1000,4.1,True
+R019,Burger Barn,Kota,Italian,900,3.8,True
+R020,Dosa Street,Delhi,Mughlai,300,4.3,False
+R021,The Yellow Bowl,Kota,Mughlai,500,4.6,True
+R022,Masala Theory,Delhi,Continental,1000,4.4,True
+R023,Biryani House,Delhi,Cafe,1200,4.1,True
+R024,Casa Mexicana,Jodhpur,Mughlai,700,4.6,True
+R025,Brew & Bites,Udaipur,Mughlai,600,3.9,True
+R026,Mughal Darbar,Udaipur,Mexican,700,4.0,True
+R027,South Spice,Kota,Chinese,500,3.8,True
+R028,Little Italy,Jaipur,Italian,900,4.1,True
+R029,The Food Studio,Jodhpur,Indian,600,4.7,True
+R030,Flame Grill,Delhi,Indian,1500,4.0,True
+R031,Chai & Co.,Udaipur,South Indian,900,4.7,False
+R032,Saffron Table,Jodhpur,Mexican,1000,3.8,True
+R033,Peking Kitchen,Kota,Cafe,800,4.4,True
+R034,Taco Town,Jaipur,Mughlai,500,4.9,True
+R035,Coastal Curry,Jodhpur,Indian,400,4.4,True
+R036,Cafe Aroma,Jodhpur,Chinese,300,3.9,True
+R037,Royal Rasoi,Jodhpur,Continental,800,4.6,True
+R038,Pizzeria Uno,Jodhpur,South Indian,400,4.2,True
+R039,Wok & Roll,Kota,Continental,600,4.4,True
+R040,The Hungry Fork,Kota,Indian,600,3.8,True
+R041,Zaika Junction,Jaipur,Mexican,500,4.2,True
+R042,Bean There,Jaipur,Mughlai,700,4.6,True
+R043,Cinnamon House,Delhi,Italian,500,4.9,True
+R044,Street Treats,Kota,South Indian,1500,4.4,False
+R045,Olive Gardenia,Jodhpur,Mexican,400,4.3,True
+R046,The Naan Stop,Jaipur,Italian,700,4.7,True
+R047,Chilli House,Kota,Indian,800,4.2,True
+R048,Urban Spoon,Kota,Continental,300,4.7,True
+R049,Basil & Thyme,Kota,Cafe,800,4.4,True
+R050,Tasty Trails,Jaipur,Cafe,500,4.5,False

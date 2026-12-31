@@ -1,0 +1,101 @@
+user_id,city,preferred_cuisine,min_budget,max_budget
+U001,Kota,Indian,400,800
+U002,Jaipur,Chinese,200,1000
+U003,Kota,Cafe,200,500
+U004,Kota,Mexican,300,1100
+U005,Delhi,Indian,600,1000
+U006,Delhi,Cafe,300,900
+U007,Delhi,South Indian,200,600
+U008,Jodhpur,Continental,400,800
+U009,Jaipur,Continental,200,500
+U010,Jodhpur,Italian,400,900
+U011,Delhi,South Indian,200,800
+U012,Delhi,Italian,500,800
+U013,Delhi,South Indian,600,1100
+U014,Delhi,Mexican,200,500
+U015,Jaipur,South Indian,200,600
+U016,Kota,Cafe,400,1000
+U017,Udaipur,Chinese,400,900
+U018,Jaipur,South Indian,200,1000
+U019,Jaipur,Mexican,300,900
+U020,Jodhpur,South Indian,600,1000
+U021,Udaipur,Indian,300,600
+U022,Udaipur,Cafe,400,700
+U023,Jaipur,Continental,300,900
+U024,Jodhpur,Mughlai,300,800
+U025,Jaipur,Mexican,600,1400
+U026,Udaipur,Cafe,600,1200
+U027,Udaipur,Mexican,300,1100
+U028,Jodhpur,Italian,200,500
+U029,Jaipur,Chinese,500,1300
+U030,Kota,Cafe,500,1300
+U031,Jodhpur,South Indian,600,900
+U032,Kota,South Indian,400,700
+U033,Udaipur,Cafe,300,900
+U034,Kota,South Indian,600,1000
+U035,Delhi,Italian,400,1200
+U036,Delhi,Mexican,300,800
+U037,Jaipur,Indian,600,1100
+U038,Jodhpur,Indian,200,700
+U039,Udaipur,Mexican,200,600
+U040,Delhi,Italian,200,800
+U041,Kota,Chinese,300,900
+U042,Delhi,Chinese,400,1200
+U043,Delhi,Cafe,300,1100
+U044,Jaipur,South Indian,500,1000
+U045,Jodhpur,Mughlai,200,600
+U046,Jaipur,Italian,400,700
+U047,Delhi,Mexican,600,1000
+U048,Kota,Italian,200,600
+U049,Kota,Indian,400,700
+U050,Delhi,Mexican,400,1000
+U051,Jaipur,Chinese,600,1400
+U052,Jodhpur,Mexican,500,1100
+U053,Jaipur,Italian,200,800
+U054,Udaipur,Cafe,500,1100
+U055,Kota,Italian,200,800
+U056,Udaipur,Italian,300,700
+U057,Jaipur,Mughlai,300,900
+U058,Jaipur,South Indian,500,900
+U059,Kota,Mughlai,600,900
+U060,Kota,Indian,200,600
+U061,Jaipur,Cafe,500,1100
+U062,Jaipur,Cafe,200,600
+U063,Jodhpur,Indian,500,1000
+U064,Jodhpur,South Indian,500,1300
+U065,Jodhpur,Chinese,300,800
+U066,Jaipur,Indian,600,1400
+U067,Kota,Continental,200,500
+U068,Delhi,Mughlai,600,1400
+U069,Jaipur,Indian,600,900
+U070,Jaipur,Italian,600,900
+U071,Jaipur,Cafe,200,1000
+U072,Jaipur,Indian,600,900
+U073,Jodhpur,Continental,400,800
+U074,Udaipur,Mexican,400,1000
+U075,Jaipur,South Indian,500,1000
+U076,Kota,Indian,500,1300
+U077,Delhi,Italian,200,1000
+U078,Jaipur,South Indian,300,800
+U079,Kota,Mexican,400,900
+U080,Jaipur,Mughlai,600,1100
+U081,Delhi,Indian,600,1100
+U082,Kota,Chinese,400,700
+U083,Kota,Chinese,400,900
+U084,Delhi,Mexican,400,800
+U085,Udaipur,Mughlai,400,700
+U086,Kota,Cafe,400,700
+U087,Kota,Continental,300,800
+U088,Jaipur,Mughlai,600,1200
+U089,Delhi,Indian,200,500
+U090,Jaipur,Indian,400,1200
+U091,Delhi,Chinese,500,900
+U092,Kota,South Indian,400,700
+U093,Udaipur,Mexican,300,600
+U094,Udaipur,Cafe,600,1000
+U095,Jaipur,Chinese,300,900
+U096,Kota,Chinese,400,1000
+U097,Jaipur,South Indian,300,600
+U098,Jodhpur,Indian,500,900
+U099,Jaipur,Mughlai,400,900
+U100,Jaipur,Mexican,200,600

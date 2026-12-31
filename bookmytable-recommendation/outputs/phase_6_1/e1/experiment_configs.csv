@@ -1,0 +1,7 @@
+Experiment_ID,Label_Strategy,Sample_Weight_K,Effective_Weight_Strong,Effective_Weight_Weak,Strong_Only,Use_Weighted_Loss,Eligible_For_Selection,Architecture,GMF_Dim,MLP_Dim,MLP_Layers,Dropout,Learning_Rate,Weight_Decay,Batch_Size,Num_Negatives,Max_Epochs,Patience,Seed,Relevance_Threshold,K,Note
+E1a_binary,binary_control,0,1.0,1.0,False,False,True,C6_unchanged,8,16,32-16,0.2,0.001,1e-05,256,8,100,10,42,4,5,"Existing Phase 6 behavior: weight>0 => label 1, plain BCE mean."
+E1b_k0,weighted_bce,0,1.0,1.0,False,True,True,C6_unchanged,8,16,32-16,0.2,0.001,1e-05,256,8,100,10,42,4,5,All sample weights are 1; must match binary control behavior.
+E1b_k1,weighted_bce,1,2.0,1.0,False,True,True,C6_unchanged,8,16,32-16,0.2,0.001,1e-05,256,8,100,10,42,4,5,Strong positives have sample weight 2.
+E1b_k2,weighted_bce,2,3.0,1.0,False,True,True,C6_unchanged,8,16,32-16,0.2,0.001,1e-05,256,8,100,10,42,4,5,Strong positives have sample weight 3.
+E1b_k4,weighted_bce,4,5.0,1.0,False,True,True,C6_unchanged,8,16,32-16,0.2,0.001,1e-05,256,8,100,10,42,4,5,Strong positives have sample weight 5.
+E1c_strong_only,strong_only_diagnostic,0,1.0,1.0,True,False,False,C6_unchanged,8,16,32-16,0.2,0.001,1e-05,256,8,100,10,42,4,5,Diagnostic only: positives restricted to weight>=4; leaves warm users without any training example and is not eligible to win.

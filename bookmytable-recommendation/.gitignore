@@ -1,0 +1,40 @@
+# ---- Secrets / local environment -------------------------------------------
+.env
+.env.*
+!.env.example
+
+# ---- Python ----------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+build/
+dist/
+
+# ---- Virtual environments --------------------------------------------------
+venv/
+.venv/
+env/
+ENV/
+
+# ---- Deployment / tooling --------------------------------------------------
+.vercel/
+
+# ---- Editors / OS ----------------------------------------------------------
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- Runtime scratch -------------------------------------------------------
+*.log
+logs/
+tmp/
+.tmp/

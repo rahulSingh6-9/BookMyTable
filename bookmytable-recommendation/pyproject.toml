@@ -1,0 +1,20 @@
+[project]
+name = "bookmytable-recommendation"
+version = "0.1.0"
+description = "BookMyTable vector search, recommendations and AI discovery service (FastAPI, LangGraph, Gemini)."
+requires-python = ">=3.11"
+# Runtime/test dependencies are pinned in requirements.txt (single source of
+# truth for the existing venv and the vector indexing pipeline).
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+norecursedirs = [
+    "venv",
+    ".pytest_cache",
+    "models",
+    "datasets",
+    "outputs",
+    "notebooks",
+    "__pycache__",
+]
